@@ -166,7 +166,7 @@ function WorkspaceNavButton({
         boxShadow: isActive
           ? "0 0 0 1px rgba(59,130,246,0.18)"
           : "0 6px 16px rgba(22, 61, 145, 0.16), inset 0 1px 0 rgba(255,255,255,0.05)",
-        fontSize: label === "Discovery" || label === "Market View" ? "13px" : "11px",
+        fontSize: "13px",
         fontWeight: 850,
         letterSpacing: "0.01em",
         lineHeight: 1,
