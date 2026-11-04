@@ -97,6 +97,7 @@ function TopNavLink({
   return (
     <Link
       href={href}
+      className={isDesktopSecondary ? "ccc-header-utility-secondary" : undefined}
       style={{
         textDecoration: "none",
         display: "inline-flex",
@@ -150,8 +151,8 @@ function WorkspaceNavButton({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: label === "Get Started" ? "110px" : label === "Market View" ? "118px" : "108px",
-        maxWidth: label === "Get Started" ? "116px" : label === "Market View" ? "124px" : "114px",
+        minWidth: label === "Market View" ? "118px" : "108px",
+        maxWidth: label === "Market View" ? "124px" : "114px",
         height: "42px",
         padding: "0 10px",
         borderRadius: "10px",
@@ -230,7 +231,6 @@ export default function Header({
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [menuOpen]);
 
-  const isGetStartedActive = workspaceMode === "getstarted";
   const isDiscoveryActive = workspaceMode === "discovery";
   const isMarketViewActive = workspaceMode === "marketview";
   const isMyViewActive = workspaceMode === "myview";
@@ -258,7 +258,7 @@ export default function Header({
           margin: "0 auto",
           padding: compactNav ? "8px 12px" : "10px 16px",
           display: "grid",
-          gridTemplateColumns: compactNav ? "auto minmax(0, 1fr)" : "210px minmax(0, 1fr) auto",
+          gridTemplateColumns: compactNav ? "auto minmax(0, 1fr)" : "236px minmax(0, 1fr) auto",
           gridTemplateAreas: compactNav
             ? "\"actions logo\" \"search search\""
             : "\"logo search actions\"",
@@ -324,10 +324,10 @@ export default function Header({
             minWidth: 0,
             justifySelf: "center",
             width: "100%",
-            maxWidth: compactNav ? "100%" : "1140px",
+            maxWidth: "100%",
             gridArea: "search",
             justifyContent: compactNav ? "flex-start" : undefined,
-            gridTemplateColumns: compactNav ? undefined : "1fr auto 1fr",
+            gridTemplateColumns: compactNav ? undefined : "auto minmax(0, 1fr) auto",
           }}
         >
           {!compactNav ? (
@@ -339,9 +339,9 @@ export default function Header({
               }}
             >
               <WorkspaceNavButton
-                href="/get-started"
-                label="Get Started"
-                isActive={isGetStartedActive}
+                href="/discovery"
+                label="Discovery"
+                isActive={isDiscoveryActive}
               />
             </div>
           ) : null}
@@ -358,7 +358,7 @@ export default function Header({
             <div
               style={{
                 position: "relative",
-                width: compactNav ? "100%" : "clamp(500px, 32vw, 600px)",
+                width: "100%",
                 minWidth: 0,
                 flex: compactNav ? 1 : "0 1 auto",
               }}
@@ -448,11 +448,6 @@ export default function Header({
                 minWidth: 0,
               }}
             >
-              <WorkspaceNavButton
-                href="/discovery"
-                label="Discovery"
-                isActive={isDiscoveryActive}
-              />
               <WorkspaceNavButton
                 href="/market-view"
                 label="Market View"
@@ -561,7 +556,16 @@ export default function Header({
             </>
           ) : (
             <>
+              <details className="ccc-header-utility-menu">
+                <summary aria-label="More navigation">More</summary>
+                <nav aria-label="Secondary navigation">
+                  <Link href="/about">About</Link>
+                  <Link href="/contact">Contact</Link>
+                  <Link href="/submit">Submit</Link>
+                </nav>
+              </details>
               <span
+                className="ccc-header-utility-secondary"
                 aria-hidden="true"
                 style={{
                   width: "1px",
