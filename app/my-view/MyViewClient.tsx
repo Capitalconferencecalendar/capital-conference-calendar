@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ControlPanel from "../components/platform/ControlPanel";
+import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent } from "../../lib/discoveryDataset";
 import { useEventSchedule } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
@@ -11,6 +12,19 @@ import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
+
+const emptyFilters: PlatformFiltersState = {
+  dateRange: "all", country: [], region: [], state: [], cities: [], sectorThemes: [],
+  publicCompanySectors: [], conferenceType: [], issuerParticipation: [], targetAudience: [],
+  companyParticipants: [], eventFeatures: [], accessModel: [], marketCap: [], organizer: [], marketFocus: [],
+};
+const emptyOptions: PlatformFilterOptions = {
+  cities: [], regions: [], countries: [], states: [], themes: [], conferenceTypes: [],
+  issuers: [], organizers: [], marketFocuses: [],
+};
+const closedSections: Record<PlatformFilterSection, boolean> = {
+  dateTiming: false, location: false, marketSegments: false, participation: false, organizers: false,
+};
 
 function dateLabel(value: string) {
   if (!value) return "Date not listed";
@@ -89,19 +103,24 @@ export default function MyViewClient() {
   const signedOut = [scheduleStatus, listsStatus, viewsStatus].includes("anonymous");
 
   return (
-    <div className={styles.layout}>
-      <nav className={styles.rail} aria-label="My View sections">
-        <h2 className={styles.railTitle}>My View</h2>
-        <div className={styles.railLinks}>
-          <a className={styles.railLink} href="#my-schedule" onClick={() => setScheduleOpen(true)}>My Schedule</a>
-          <a className={styles.railLink} href="#my-lists" onClick={() => setListsOpen(true)}>My Saved Lists</a>
-          <a className={styles.railLink} href="#my-market-views" onClick={() => setViewsOpen(true)}>My Market Views</a>
-          <Link className={styles.railLink} href="/discovery">Discovery</Link>
-          <Link className={styles.railLink} href="/market-view">Market View</Link>
+    <div className={`workspace-shell ${styles.layout}`}>
+      <aside className="ccc-scroll-rail ccc-scroll-rail-left" style={{ position: "relative", alignSelf: "stretch", display: "grid", gap: "8px", minWidth: 0, minHeight: 0, width: "100%", maxWidth: "280px", height: "calc(100vh - 126px)", maxHeight: "calc(100vh - 126px)", overflow: "hidden", paddingRight: "2px" }}>
+        <div style={{ height: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", overscrollBehaviorY: "contain", WebkitOverflowScrolling: "touch", paddingRight: "4px", paddingBottom: "6px" }}>
+          <SharedFilterRail
+            filters={emptyFilters}
+            filterOptions={emptyOptions}
+            openSections={closedSections}
+            onToggleSection={() => {}}
+            onDateRangeChange={() => {}}
+            onToggleFilter={() => {}}
+            onClear={() => {}}
+            quickFeeds={[]}
+            inactive
+          />
         </div>
-      </nav>
+      </aside>
 
-      <div className={styles.workspace}>
+      <section className={`center-workspace ccc-scroll-center ${styles.workspace}`}>
         <header>
           <div className={styles.eyebrow}>Personal workspace</div>
           <h1 className={styles.heading}>My View</h1>
@@ -148,25 +167,22 @@ export default function MyViewClient() {
               <Link className={styles.rowAction} href={`/${view.source}?savedView=${encodeURIComponent(view.id)}`}>Load view</Link>
             </div>) : null}
         </Section>
-      </div>
+      </section>
 
-      <div className={styles.control}>
-        <ControlPanel
+      <ControlPanel
           description="Your saved conference workspace."
           syncDescription=""
           selectedCount={0}
           quickActions={[]}
           showCalendarSync={false}
           showQuickActions={false}
-          panelHeight="auto"
           savedSections={[
             { title: "My Event Schedule", icon: "lists", count: eventIds.length, countLabel: countLabel(scheduleStatus, eventIds.length, "events"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-schedule" onClick={() => setScheduleOpen(true)}>Open schedule</a></div> },
             { title: "My Lists", icon: "lists", count: lists.length, countLabel: countLabel(listsStatus, lists.length, "saved"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-lists" onClick={() => setListsOpen(true)}>Open lists</a></div> },
             { title: "Saved Views", icon: "views", count: views.length, countLabel: countLabel(viewsStatus, views.length, "saved"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-market-views" onClick={() => setViewsOpen(true)}>Open views</a></div> },
           ]}
           utilityLinks={[{ href: "/discovery", label: "Discovery" }, { href: "/market-view", label: "Market View" }]}
-        />
-      </div>
+      />
     </div>
   );
 }

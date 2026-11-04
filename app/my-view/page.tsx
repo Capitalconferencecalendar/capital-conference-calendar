@@ -16,7 +16,7 @@ export default async function MyViewPage() {
   if (error || !data?.claims) redirect("/account/sign-in?next=%2Fmy-view");
 
   return (
-    <AppShell active="account" workspaceMode="myview">
+    <AppShell active="dashboard" workspaceMode="myview">
       <MyViewClient />
     </AppShell>
   );

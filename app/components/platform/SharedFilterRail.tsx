@@ -64,6 +64,7 @@ type Props = {
   dateRangeExtra?: ReactNode;
   filterMatchingControl?: ReactNode;
   isLoading?: boolean;
+  inactive?: boolean;
 };
 
 const controlStyle: CSSProperties = {
@@ -162,6 +163,7 @@ export default function SharedFilterRail({
   dateRangeExtra,
   filterMatchingControl,
   isLoading = false,
+  inactive = false,
 }: Props) {
   const activeCounts: Record<PlatformFilterSection, number> = {
     dateTiming: 0,
@@ -174,9 +176,9 @@ export default function SharedFilterRail({
   return (
     <div style={{ width: "100%", maxWidth: "100%", overflow: "visible", padding: "10px 0" }}>
       <div style={{ marginBottom: "10px" }}>
-        <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>Refine Your Market View</div>
-        <div style={{ color: "#93aeca", fontSize: "12px", lineHeight: 1.35, marginBottom: "8px" }}>Filter conferences by date, location, event type, investment focus, audience, and access.</div>
-        <button type="button" onClick={onClear} style={{ height: "36px", width: "100%", borderRadius: "10px", border: "1px solid rgba(120,160,220,0.2)", background: "rgba(8,26,46,0.42)", color: "#c9dff7", cursor: "pointer", fontSize: "12px", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+        <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>{inactive ? "My View" : "Refine Your Market View"}</div>
+        <div style={{ color: "#93aeca", fontSize: "12px", lineHeight: 1.35, marginBottom: "8px" }}>{inactive ? "Your scheduled conferences, lists, and saved views." : "Filter conferences by date, location, event type, investment focus, audience, and access."}</div>
+        <button type="button" onClick={onClear} disabled={inactive} style={{ height: "36px", width: "100%", borderRadius: "10px", border: "1px solid rgba(120,160,220,0.2)", background: "rgba(8,26,46,0.42)", color: "#c9dff7", cursor: inactive ? "not-allowed" : "pointer", opacity: inactive ? 0.5 : 1, fontSize: "12px", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
           <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#9ec2e8" }}><ClearIcon /></span>
           Clear Filters
         </button>
@@ -185,7 +187,7 @@ export default function SharedFilterRail({
       <div style={{ display: "grid", gap: "6px", minWidth: 0 }}>
         {sections.map((section, index) => (
           <div key={section.key} style={{ border: `1px solid rgba(96,165,250,${0.36 - index * 0.06})`, borderRadius: "10px", background: `linear-gradient(180deg, rgba(12,34,60,${0.52 - index * 0.06}), rgba(7,24,44,${0.4 - index * 0.05}))`, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.04), 0 0 ${14 - index * 2}px rgba(59,130,246,${0.2 - index * 0.03})` }}>
-            <button type="button" onClick={() => onToggleSection(section.key)} style={{ width: "100%", height: "48px", padding: "0 14px", border: 0, background: "transparent", color: "#dbeafe", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}>
+            <button type="button" onClick={() => onToggleSection(section.key)} disabled={inactive} style={{ width: "100%", height: "48px", padding: "0 14px", border: 0, background: "transparent", color: "#dbeafe", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: inactive ? "not-allowed" : "pointer", opacity: inactive ? 0.5 : 1 }}>
               <span style={{ fontSize: "12px", fontWeight: 800, letterSpacing: "0.07em", display: "inline-flex", alignItems: "center", gap: "9px", color: "#d7e5f5" }}>
                 <span style={{ width: "16px", height: "16px", color: "#b6c6da", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><FilterSectionIcon kind={section.icon} /></span>
                 {section.label}
@@ -195,7 +197,7 @@ export default function SharedFilterRail({
                 <span style={{ fontSize: "16px", color: "#dbeafe", lineHeight: 1 }}>{openSections[section.key] ? "▾" : "▸"}</span>
               </span>
             </button>
-            {openSections[section.key] ? <div style={{ padding: "0 10px 8px", display: "grid", gap: "6px" }}>
+            {!inactive && openSections[section.key] ? <div style={{ padding: "0 10px 8px", display: "grid", gap: "6px" }}>
               {section.key === "dateTiming" ? <>
                 <select value={filters.dateRange} onChange={(event) => onDateRangeChange(event.target.value as PlatformFiltersState["dateRange"])} style={controlStyle}>
                   <option value="next30">Next 30 Days</option>
@@ -229,9 +231,9 @@ export default function SharedFilterRail({
         ))}
       </div>
 
-      {filterMatchingControl ? <div style={{ marginTop: "10px", marginBottom: "20px", display: "flex", justifyContent: "center", width: "100%" }}>{filterMatchingControl}</div> : null}
+      {!inactive && filterMatchingControl ? <div style={{ marginTop: "10px", marginBottom: "20px", display: "flex", justifyContent: "center", width: "100%" }}>{filterMatchingControl}</div> : null}
 
-      <div style={{ marginTop: "6px", padding: "0" }}>
+      {!inactive ? <div style={{ marginTop: "6px", padding: "0" }}>
         <div style={{ color: "#f8fbff", fontWeight: 800, fontSize: "14px", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "6px" }}>Quick Feeds</div>
         <div style={{ display: "grid", gap: "4px" }}>
           {quickFeeds.map((feed) => <button key={feed.key} type="button" onClick={feed.onClick} style={{ height: "38px", borderRadius: "8px", border: "1px solid rgba(147,197,253,0.08)", background: "rgba(147,197,253,0.02)", color: "#dbeafe", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px", padding: "0 10px" }}>
@@ -242,7 +244,7 @@ export default function SharedFilterRail({
             </span>
           </button>)}
         </div>
-      </div>
+      </div> : null}
     </div>
   );
 }
