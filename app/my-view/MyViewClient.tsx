@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ControlPanel from "../components/platform/ControlPanel";
-import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection } from "../components/platform/SharedFilterRail";
-import type { DiscoveryEvent } from "../../lib/discoveryDataset";
+import FilterMatchingControl from "../components/platform/FilterMatchingControl";
+import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
+import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
 import { useEventSchedule } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
@@ -24,6 +25,18 @@ const emptyOptions: PlatformFilterOptions = {
 };
 const closedSections: Record<PlatformFilterSection, boolean> = {
   dateTiming: false, location: false, marketSegments: false, participation: false, organizers: false,
+};
+
+const emptyQuickFeeds: DiscoveryPage["aggregates"]["quickFeeds"] = {
+  investorConferences: 0, healthcareConferences: 0, privateMarkets: 0,
+  canadaEvents: 0, upcoming30: 0, hotWeeks: 0,
+};
+
+const discoveryFilterParams: Partial<Record<PlatformFilterKey, string>> = {
+  country: "country", region: "region", state: "state", cities: "city",
+  sectorThemes: "industry", conferenceType: "conferenceType", marketFocus: "investmentFocus",
+  marketCap: "marketCap", targetAudience: "targetAudience", companyParticipants: "companyParticipants",
+  eventFeatures: "eventFeatures", accessModel: "accessModel", organizer: "organizer",
 };
 
 function dateLabel(value: string) {
@@ -60,6 +73,46 @@ export default function MyViewClient() {
   const [detailStatus, setDetailStatus] = useState<DetailStatus>("idle");
   const [detailError, setDetailError] = useState("");
   const [detailRetry, setDetailRetry] = useState(0);
+  const [railSectionsOpen, setRailSectionsOpen] = useState(closedSections);
+  const [railOptions, setRailOptions] = useState<PlatformFilterOptions>(emptyOptions);
+  const [quickFeedCounts, setQuickFeedCounts] = useState(emptyQuickFeeds);
+  const [railLoading, setRailLoading] = useState(true);
+  const [scheduleRailOpen, setScheduleRailOpen] = useState(false);
+  const [listsRailOpen, setListsRailOpen] = useState(false);
+  const [viewsRailOpen, setViewsRailOpen] = useState(false);
+  const [railActionMessage, setRailActionMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/events?limit=1", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load filter options.");
+        return response.json() as Promise<DiscoveryPage>;
+      })
+      .then((page) => {
+        setRailOptions(page.filterOptions);
+        setQuickFeedCounts(page.aggregates.quickFeeds);
+      })
+      .catch(() => {})
+      .finally(() => setRailLoading(false));
+    return () => controller.abort();
+  }, []);
+
+  const openDiscovery = (params?: URLSearchParams) => {
+    window.location.assign(`/discovery${params?.size ? `?${params}` : ""}`);
+  };
+
+  const openCalendarFeed = (platform: "Google" | "Apple" | "Outlook") => {
+    const icsUrl = `${window.location.origin}/api/ics`;
+    const webcalUrl = icsUrl.replace(/^https?:\/\//, "webcal://");
+    if (platform === "Google") {
+      window.open(`https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcalUrl)}`, "_blank", "noopener,noreferrer");
+    } else if (platform === "Outlook") {
+      window.open(`/help/outlook-calendar?feedUrl=${encodeURIComponent(icsUrl)}`, "_blank", "noopener,noreferrer");
+    } else {
+      window.open(webcalUrl, "_blank", "noopener,noreferrer");
+    }
+  };
 
   useEffect(() => {
     if (scheduleStatus !== "ready" || !eventIds.length) {
@@ -108,14 +161,45 @@ export default function MyViewClient() {
         <div style={{ height: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", overscrollBehaviorY: "contain", WebkitOverflowScrolling: "touch", paddingRight: "4px", paddingBottom: "6px" }}>
           <SharedFilterRail
             filters={emptyFilters}
-            filterOptions={emptyOptions}
-            openSections={closedSections}
-            onToggleSection={() => {}}
-            onDateRangeChange={() => {}}
-            onToggleFilter={() => {}}
-            onClear={() => {}}
-            quickFeeds={[]}
-            inactive
+            filterOptions={railOptions}
+            openSections={railSectionsOpen}
+            onToggleSection={(section) => setRailSectionsOpen((previous) => ({ ...previous, [section]: !previous[section] }))}
+            onDateRangeChange={(dateRange) => {
+              if (dateRange === "all") return openDiscovery();
+              const from = new Date();
+              const to = new Date(from);
+              to.setDate(to.getDate() + Number(dateRange.slice(4)));
+              openDiscovery(new URLSearchParams({ fromDate: from.toISOString().slice(0, 10), toDate: to.toISOString().slice(0, 10) }));
+            }}
+            onToggleFilter={(key, value) => {
+              const param = discoveryFilterParams[key];
+              if (param) openDiscovery(new URLSearchParams({ [param]: value }));
+            }}
+            onClear={() => openDiscovery()}
+            filterMatchingControl={<FilterMatchingControl value="and" onChange={(mode) => openDiscovery(new URLSearchParams({ filterMode: mode }))} minimal />}
+            quickFeeds={[
+              { key: "investor", title: "Investor Conferences", color: "#3b82f6", icon: "investor", count: quickFeedCounts.investorConferences, onClick: () => {
+                const type = railOptions.conferenceTypes.find((value) => value.toLowerCase().includes("investor"));
+                openDiscovery(type ? new URLSearchParams({ conferenceType: type }) : undefined);
+              } },
+              { key: "healthcare", title: "Healthcare", color: "#14b8a6", icon: "health", count: quickFeedCounts.healthcareConferences, onClick: () => {
+                const industry = railOptions.themes.find((value) => value.toLowerCase().includes("health"));
+                openDiscovery(industry ? new URLSearchParams({ industry }) : undefined);
+              } },
+              { key: "private", title: "Private Markets", color: "#7c3aed", icon: "private", count: quickFeedCounts.privateMarkets, onClick: () => {
+                const focus = railOptions.marketFocuses.find((value) => value.toLowerCase().includes("private"));
+                openDiscovery(focus ? new URLSearchParams({ investmentFocus: focus }) : undefined);
+              } },
+              { key: "canada", title: "Canada Events", color: "#dc2626", icon: "canada", count: quickFeedCounts.canadaEvents, onClick: () => openDiscovery(new URLSearchParams({ country: "Canada" })) },
+              { key: "next30", title: "Next 30 Days", color: "#2563eb", icon: "next30", count: quickFeedCounts.upcoming30, onClick: () => {
+                const from = new Date();
+                const to = new Date(from);
+                to.setDate(to.getDate() + 30);
+                openDiscovery(new URLSearchParams({ fromDate: from.toISOString().slice(0, 10), toDate: to.toISOString().slice(0, 10) }));
+              } },
+              { key: "hotweeks", title: "Hot Weeks", color: "#f97316", icon: "next60", count: quickFeedCounts.hotWeeks, onClick: () => window.location.assign("/market-view") },
+            ]}
+            isLoading={railLoading}
           />
         </div>
       </aside>
@@ -170,18 +254,27 @@ export default function MyViewClient() {
       </section>
 
       <ControlPanel
-          description="Your saved conference workspace."
-          syncDescription=""
+          description="Export, save, sync, and manage selected conferences."
+          syncDescription="Sync the approved conference index. Your personal schedule is separate."
           selectedCount={0}
-          quickActions={[]}
-          showCalendarSync={false}
-          showQuickActions={false}
-          savedSections={[
-            { title: "My Event Schedule", icon: "lists", count: eventIds.length, countLabel: countLabel(scheduleStatus, eventIds.length, "events"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-schedule" onClick={() => setScheduleOpen(true)}>Open schedule</a></div> },
-            { title: "My Lists", icon: "lists", count: lists.length, countLabel: countLabel(listsStatus, lists.length, "saved"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-lists" onClick={() => setListsOpen(true)}>Open lists</a></div> },
-            { title: "Saved Views", icon: "views", count: views.length, countLabel: countLabel(viewsStatus, views.length, "saved"), isOpen: true, children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-market-views" onClick={() => setViewsOpen(true)}>Open views</a></div> },
+          quickActionsMessage={railActionMessage || undefined}
+          calendarPlatforms={[
+            { label: "Google", brand: "google", onClick: () => openCalendarFeed("Google") },
+            { label: "Apple", brand: "apple", onClick: () => openCalendarFeed("Apple") },
+            { label: "Outlook", brand: "outlook", onClick: () => openCalendarFeed("Outlook") },
           ]}
-          utilityLinks={[{ href: "/discovery", label: "Discovery" }, { href: "/market-view", label: "Market View" }]}
+          quickActions={[
+            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: "Open an unfiltered Discovery view.", onClick: () => openDiscovery() },
+            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Select event cards in Discovery to share them.", onClick: () => setRailActionMessage("Select event cards in Discovery to share them.") },
+            { label: "Save Market View", kind: "saveView", accent: "#68d5c3", description: "Open Market View to save its current filters.", onClick: () => window.location.assign("/market-view") },
+            { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Select event cards in Discovery to save them.", onClick: () => setRailActionMessage("Select event cards in Discovery to save them to a list.") },
+            { label: "Add to Schedule", kind: "schedule", accent: "#51d6c6", description: "Select event cards in Discovery to add them to your schedule.", onClick: () => setRailActionMessage("Select event cards in Discovery to add them to your schedule.") },
+          ]}
+          savedSections={[
+            { title: "My Event Schedule", icon: "lists", count: eventIds.length, countLabel: countLabel(scheduleStatus, eventIds.length, "events"), isOpen: scheduleRailOpen, onToggle: () => setScheduleRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-schedule" onClick={() => setScheduleOpen(true)}>Open schedule</a></div> },
+            { title: "My Lists", icon: "lists", count: lists.length, countLabel: countLabel(listsStatus, lists.length, "saved"), isOpen: listsRailOpen, onToggle: () => setListsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-lists" onClick={() => setListsOpen(true)}>Open lists</a></div> },
+            { title: "Saved Views", icon: "views", count: views.length, countLabel: countLabel(viewsStatus, views.length, "saved"), isOpen: viewsRailOpen, onToggle: () => setViewsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-market-views" onClick={() => setViewsOpen(true)}>Open views</a></div> },
+          ]}
       />
     </div>
   );
