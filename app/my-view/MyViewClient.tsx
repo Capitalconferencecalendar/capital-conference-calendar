@@ -50,6 +50,32 @@ function savedDate(value: string) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+function mostCommonScheduledValue(events: DiscoveryEvent[], field: "conferenceType" | "targetAudience" | "industry") {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const event of events) {
+    const values = new Set((event[field] || "").split(",").map((value) => value.trim()).filter(Boolean));
+    for (const label of values) {
+      const key = label.toLocaleLowerCase();
+      counts.set(key, { label, count: (counts.get(key)?.count || 0) + 1 });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))[0]?.label || "—";
+}
+
+type SnapshotIconKind = "schedule" | "lists" | "views" | "next" | "city" | "category" | "audience" | "sector";
+
+function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
+  const common = { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
+  if (kind === "schedule") return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M8 15h3M14 15h2" /></svg>;
+  if (kind === "lists") return <svg {...common}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>;
+  if (kind === "views") return <svg {...common}><path d="M5 3h10l4 4v14H5zM15 3v5h4M9 13h6M9 17h4" /></svg>;
+  if (kind === "next") return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  if (kind === "city") return <svg {...common}><path d="M12 22s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" /><circle cx="12" cy="11" r="2.8" /></svg>;
+  if (kind === "category") return <svg {...common}><path d="M3 3v18h18M7 15v3M12 10v8M17 6v12" /></svg>;
+  if (kind === "audience") return <svg {...common}><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="10" cy="7" r="3" /></svg>;
+  return <svg {...common}><path d="M4 20V9M10 20V4M16 20v-8M22 20v-5M2 20h22" /></svg>;
+}
+
 function Section({ id, title, count, open, onToggle, children }: { id: string; title: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <section id={id} className={styles.section}>
@@ -152,7 +178,7 @@ export default function MyViewClient() {
   }, [scheduleStatus, eventIds, detailRetry]);
 
   const detailRows = useMemo(() => eventIds.map((id) => ({ id, event: details.get(id) })), [eventIds, details]);
-  const { topCity, nextEvent } = useMemo(() => {
+  const { topCity, topCategory, topAudience, topSector, nextEvent } = useMemo(() => {
     const scheduledEvents = detailRows.flatMap(({ event }) => event ? [event] : []);
     const cityCounts = new Map<string, { label: string; count: number }>();
     for (const event of scheduledEvents) {
@@ -170,18 +196,30 @@ export default function MyViewClient() {
       .map((event) => ({ event, date: new Date(`${event.startDate}T00:00:00`) }))
       .filter(({ date }) => !Number.isNaN(date.getTime()) && date >= today)
       .sort((a, b) => a.date.getTime() - b.date.getTime() || a.event.title.localeCompare(b.event.title) || a.event.id.localeCompare(b.event.id))[0];
-    return { topCity, nextEvent: upcoming ? upcoming.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—" };
+    return {
+      topCity,
+      topCategory: mostCommonScheduledValue(scheduledEvents, "conferenceType"),
+      topAudience: mostCommonScheduledValue(scheduledEvents, "targetAudience"),
+      topSector: mostCommonScheduledValue(scheduledEvents, "industry"),
+      nextEvent: upcoming ? upcoming.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—",
+    };
   }, [detailRows]);
   const countLabel = (status: string, count: number, noun: string) => status === "loading" ? "Loading..." : status === "error" ? "Unavailable" : `${count} ${noun}`;
   const signedOut = [scheduleStatus, listsStatus, viewsStatus].includes("anonymous");
   const derivedStatsReady = scheduleStatus === "ready" && (!eventIds.length || detailStatus === "ready");
   const derivedStatsLoading = scheduleStatus === "loading" || (scheduleStatus === "ready" && eventIds.length > 0 && (detailStatus === "idle" || detailStatus === "loading"));
-  const stats = [
-    { label: "Scheduled Events", value: scheduleStatus === "ready" ? String(eventIds.length) : scheduleStatus === "loading" ? "…" : "—" },
-    { label: "Saved Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—" },
-    { label: "Saved Views", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—" },
-    { label: "Top City", value: derivedStatsReady ? topCity : derivedStatsLoading ? "…" : "—" },
-    { label: "Next Event", value: derivedStatsReady ? nextEvent : derivedStatsLoading ? "…" : "—" },
+  const derivedValue = (value: string) => derivedStatsReady ? value : derivedStatsLoading ? "…" : "—";
+  const activityStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
+    { label: "Scheduled Events", value: scheduleStatus === "ready" ? String(eventIds.length) : scheduleStatus === "loading" ? "…" : "—", icon: "schedule", accent: "#38bdf8" },
+    { label: "Saved Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—", icon: "lists", accent: "#2dd4bf" },
+    { label: "Saved Views", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—", icon: "views", accent: "#a78bfa" },
+    { label: "Next Event", value: derivedValue(nextEvent), icon: "next", accent: "#fbbf24" },
+  ];
+  const profileStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
+    { label: "Top City", value: derivedValue(topCity), icon: "city", accent: "#60a5fa" },
+    { label: "Top Category", value: derivedValue(topCategory), icon: "category", accent: "#c084fc" },
+    { label: "Top Audience", value: derivedValue(topAudience), icon: "audience", accent: "#5eead4" },
+    { label: "Top Sector", value: derivedValue(topSector), icon: "sector", accent: "#fb7185" },
   ];
 
   return (
@@ -242,11 +280,16 @@ export default function MyViewClient() {
             <p className={styles.supporting}>Build your schedule, create focused event lists, and return to saved market views as your conference plans and priorities evolve.</p>
           </div>
         </header>
-        <div className={styles.stats} aria-label="Personal workspace summary">
-          {stats.map(({ label, value }) => (
-            <div className={styles.stat} key={label}>
-              <span className={styles.statLabel}>{label}</span>
-              <strong className={styles.statValue}>{value}</strong>
+        <div className={styles.snapshot} aria-label="Personal Schedule Snapshot">
+          {[activityStats, profileStats].map((row, index) => (
+            <div className={styles.snapshotRow} key={index}>
+              {row.map(({ label, value, icon, accent }) => (
+                <div className={styles.snapshotItem} key={label}>
+                  <span className={styles.snapshotIcon} style={{ color: accent }}><SnapshotIcon kind={icon} /></span>
+                  <span className={styles.snapshotLabel}>{label}</span>
+                  <strong className={styles.snapshotValue} title={value}>{value}</strong>
+                </div>
+              ))}
             </div>
           ))}
         </div>
