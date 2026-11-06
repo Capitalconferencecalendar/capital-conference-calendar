@@ -152,8 +152,37 @@ export default function MyViewClient() {
   }, [scheduleStatus, eventIds, detailRetry]);
 
   const detailRows = useMemo(() => eventIds.map((id) => ({ id, event: details.get(id) })), [eventIds, details]);
+  const { topCity, nextEvent } = useMemo(() => {
+    const scheduledEvents = detailRows.flatMap(({ event }) => event ? [event] : []);
+    const cityCounts = new Map<string, { label: string; count: number }>();
+    for (const event of scheduledEvents) {
+      const city = event.city.trim();
+      if (!city) continue;
+      const area = (event.state || event.country).trim();
+      const label = area ? `${city}, ${area}` : city;
+      const key = label.toLocaleLowerCase();
+      cityCounts.set(key, { label, count: (cityCounts.get(key)?.count || 0) + 1 });
+    }
+    const topCity = [...cityCounts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))[0]?.label || "—";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const upcoming = scheduledEvents
+      .map((event) => ({ event, date: new Date(`${event.startDate}T00:00:00`) }))
+      .filter(({ date }) => !Number.isNaN(date.getTime()) && date >= today)
+      .sort((a, b) => a.date.getTime() - b.date.getTime() || a.event.title.localeCompare(b.event.title) || a.event.id.localeCompare(b.event.id))[0];
+    return { topCity, nextEvent: upcoming ? upcoming.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—" };
+  }, [detailRows]);
   const countLabel = (status: string, count: number, noun: string) => status === "loading" ? "Loading..." : status === "error" ? "Unavailable" : `${count} ${noun}`;
   const signedOut = [scheduleStatus, listsStatus, viewsStatus].includes("anonymous");
+  const derivedStatsReady = scheduleStatus === "ready" && (!eventIds.length || detailStatus === "ready");
+  const derivedStatsLoading = scheduleStatus === "loading" || (scheduleStatus === "ready" && eventIds.length > 0 && (detailStatus === "idle" || detailStatus === "loading"));
+  const stats = [
+    { label: "Scheduled Events", value: scheduleStatus === "ready" ? String(eventIds.length) : scheduleStatus === "loading" ? "…" : "—" },
+    { label: "Saved Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—" },
+    { label: "Saved Views", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—" },
+    { label: "Top City", value: derivedStatsReady ? topCity : derivedStatsLoading ? "…" : "—" },
+    { label: "Next Event", value: derivedStatsReady ? nextEvent : derivedStatsLoading ? "…" : "—" },
+  ];
 
   return (
     <div className={`workspace-shell ${styles.layout}`}>
@@ -213,6 +242,14 @@ export default function MyViewClient() {
             <p className={styles.supporting}>Build your schedule, create focused event lists, and return to saved market views as your conference plans and priorities evolve.</p>
           </div>
         </header>
+        <div className={styles.stats} aria-label="Personal workspace summary">
+          {stats.map(({ label, value }) => (
+            <div className={styles.stat} key={label}>
+              <span className={styles.statLabel}>{label}</span>
+              <strong className={styles.statValue}>{value}</strong>
+            </div>
+          ))}
+        </div>
         {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
 
         <Section id="my-schedule" title="My Schedule" count={countLabel(scheduleStatus, eventIds.length, "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
