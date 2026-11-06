@@ -205,10 +205,13 @@ export default function MyViewClient() {
       </aside>
 
       <section className={`center-workspace ccc-scroll-center ${styles.workspace}`}>
-        <header>
-          <div className={styles.eyebrow}>Personal workspace</div>
-          <h1 className={styles.heading}>My View</h1>
-          <p className={styles.intro}>Your scheduled conferences, lists, and saved market views.</p>
+        <header className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <div className={styles.eyebrow}>Personal Conference Workspace</div>
+            <h1 className={styles.heading}>Your Conference Workspace</h1>
+            <p className={styles.intro}>Keep the conferences that matter to you organized in one place.</p>
+            <p className={styles.supporting}>Build your schedule, create focused event lists, and return to saved market views as your conference plans and priorities evolve.</p>
+          </div>
         </header>
         {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
 
