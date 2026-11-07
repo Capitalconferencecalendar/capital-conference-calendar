@@ -27,22 +27,38 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
   { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
 ];
 
-function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel }: {
+function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel, compact = false }: {
   value: ScheduleParticipation; onChange: (value: ScheduleParticipation) => void;
-  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string;
+  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string; compact?: boolean;
 }) {
-  return <div className={styles.participationEditor}>
-    <fieldset className={styles.participationField}>
-      <legend>Who is attending?</legend>
-      <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "self"} onChange={() => onChange({ ...value, attendanceScope: "self" })} /> I&apos;m attending</label>
-      <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "team"} onChange={() => onChange({ ...value, attendanceScope: "team" })} /> Someone from my team</label>
-    </fieldset>
-    <fieldset className={styles.participationField}>
-      <legend>Participation</legend>
-      <label><input type="checkbox" checked={value.isSponsoring} onChange={(event) => onChange({ ...value, isSponsoring: event.target.checked })} /> Sponsoring</label>
-      <label><input type="checkbox" checked={value.isPresenting} onChange={(event) => onChange({ ...value, isPresenting: event.target.checked })} /> Presenting</label>
-      <label><input type="checkbox" checked={value.isTakingMeetings} onChange={(event) => onChange({ ...value, isTakingMeetings: event.target.checked })} /> Taking meetings</label>
-    </fieldset>
+  return <div className={`${styles.participationEditor} ${compact ? styles.compactEditor : ""}`}>
+    {compact ? <><div className={styles.compactField} role="group" aria-label="Who's attending">
+      <div className={styles.compactLegend}>Who&apos;s attending</div>
+      <div className={styles.participationChoices}>
+        <button type="button" className={`${styles.choiceChip} ${styles.choiceSelf} ${value.attendanceScope === "self" ? styles.choiceSelected : ""}`} aria-pressed={value.attendanceScope === "self"} onClick={() => onChange({ ...value, attendanceScope: "self" })}>I&apos;m attending</button>
+        <button type="button" className={`${styles.choiceChip} ${styles.choiceTeam} ${value.attendanceScope === "team" ? styles.choiceSelected : ""}`} aria-pressed={value.attendanceScope === "team"} onClick={() => onChange({ ...value, attendanceScope: "team" })}>Team attending</button>
+      </div>
+    </div>
+    <div className={styles.compactField} role="group" aria-label="Participation">
+      <div className={styles.compactLegend}>Participation</div>
+      <div className={styles.participationChoices}>
+        <button type="button" className={`${styles.choiceChip} ${styles.choiceSponsoring} ${value.isSponsoring ? styles.choiceSelected : ""}`} aria-pressed={value.isSponsoring} onClick={() => onChange({ ...value, isSponsoring: !value.isSponsoring })}>Sponsoring</button>
+        <button type="button" className={`${styles.choiceChip} ${styles.choicePresenting} ${value.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={value.isPresenting} onClick={() => onChange({ ...value, isPresenting: !value.isPresenting })}>Presenting</button>
+        <button type="button" className={`${styles.choiceChip} ${styles.choiceMeetings} ${value.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={value.isTakingMeetings} onClick={() => onChange({ ...value, isTakingMeetings: !value.isTakingMeetings })}>Taking meetings</button>
+      </div>
+    </div></> : <>
+      <fieldset className={styles.participationField}>
+        <legend>Who is attending?</legend>
+        <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "self"} onChange={() => onChange({ ...value, attendanceScope: "self" })} /> I&apos;m attending</label>
+        <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "team"} onChange={() => onChange({ ...value, attendanceScope: "team" })} /> Someone from my team</label>
+      </fieldset>
+      <fieldset className={styles.participationField}>
+        <legend>Participation</legend>
+        <label><input type="checkbox" checked={value.isSponsoring} onChange={(event) => onChange({ ...value, isSponsoring: event.target.checked })} /> Sponsoring</label>
+        <label><input type="checkbox" checked={value.isPresenting} onChange={(event) => onChange({ ...value, isPresenting: event.target.checked })} /> Presenting</label>
+        <label><input type="checkbox" checked={value.isTakingMeetings} onChange={(event) => onChange({ ...value, isTakingMeetings: event.target.checked })} /> Taking meetings</label>
+      </fieldset>
+    </>}
     <div className={styles.editorActions}>
       <button type="button" onClick={onCancel} disabled={saving}>Cancel</button>
       <button type="button" onClick={onSave} disabled={saving}>{saving ? "Saving..." : submitLabel}</button>
@@ -112,9 +128,9 @@ function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   return <svg {...common}><path d="M4 20V9M10 20V4M16 20v-8M22 20v-5M2 20h22" /></svg>;
 }
 
-function Section({ id, title, count, open, onToggle, children }: { id: string; title: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+function Section({ id, title, count, open, onToggle, children, className }: { id: string; title: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} className={styles.section}>
+    <section id={id} className={`${styles.section} ${className || ""}`}>
       <button className={styles.sectionHead} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
         <span className={styles.sectionName}>{title}</span>
         <span className={styles.sectionCount}>{count} {open ? "▾" : "▸"}</span>
@@ -419,7 +435,7 @@ export default function MyViewClient() {
         </div>
         {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
 
-        <Section id="my-schedule" title="My Schedule" count={countLabel(scheduleStatus, eventIds.length, "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
+        <Section id="my-schedule" className={styles.scheduleSection} title="My Schedule" count={countLabel(scheduleStatus, eventIds.length, "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
             {scheduleFilters.map((filter) => <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
               {filter.label} <span>{entries.filter(filter.matches).length}</span>
@@ -432,23 +448,24 @@ export default function MyViewClient() {
             scheduleStatus === "ready" && detailStatus === "error" ? <div className={styles.state}>{detailError}<button className={styles.retry} type="button" onClick={() => setDetailRetry((value) => value + 1)}>Retry</button></div> :
             scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
             scheduleStatus === "ready" ? filteredScheduleRows.map(({ id, event }) => (
-              <div className={styles.row} key={id}>
+              <div className={`${styles.row} ${styles.scheduleRow}`} key={id}>
                 <div className={styles.rowMain}>
+                  {event?.startDate ? <div className={styles.scheduleDate}>{dateLabel(event.startDate)}</div> : null}
                   <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
-                  <div className={styles.rowMeta}>{event ? [dateLabel(event.startDate), [event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer, event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
+                  <div className={styles.rowMeta}>{event ? [[event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer, event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
                   {(scheduleEntriesById.get(id)?.attendanceScope || scheduleEntriesById.get(id)?.isSponsoring || scheduleEntriesById.get(id)?.isPresenting || scheduleEntriesById.get(id)?.isTakingMeetings) ? <div className={styles.participationTags}>
-                    {scheduleEntriesById.get(id)?.attendanceScope === "self" ? <span>I&apos;m attending</span> : null}
-                    {scheduleEntriesById.get(id)?.attendanceScope === "team" ? <span>Team attending</span> : null}
-                    {scheduleEntriesById.get(id)?.isSponsoring ? <span>Sponsoring</span> : null}
-                    {scheduleEntriesById.get(id)?.isPresenting ? <span>Presenting</span> : null}
-                    {scheduleEntriesById.get(id)?.isTakingMeetings ? <span>Taking meetings</span> : null}
+                    {scheduleEntriesById.get(id)?.attendanceScope === "self" ? <span className={styles.tagSelf}>I&apos;m attending</span> : null}
+                    {scheduleEntriesById.get(id)?.attendanceScope === "team" ? <span className={styles.tagTeam}>Team attending</span> : null}
+                    {scheduleEntriesById.get(id)?.isSponsoring ? <span className={styles.tagSponsoring}>Sponsoring</span> : null}
+                    {scheduleEntriesById.get(id)?.isPresenting ? <span className={styles.tagPresenting}>Presenting</span> : null}
+                    {scheduleEntriesById.get(id)?.isTakingMeetings ? <span className={styles.tagMeetings}>Taking meetings</span> : null}
                   </div> : null}
                 </div>
                 <div className={styles.rowActions}>
                   {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open event</Link> : null}
                   <button className={styles.rowActionButton} type="button" onClick={() => beginScheduleEdit(id)}>{scheduleEntriesById.get(id)?.attendanceScope ? "Edit participation" : "Set participation"}</button>
                 </div>
-                {editingScheduleId === id ? <ParticipationEditor value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
+                {editingScheduleId === id ? <ParticipationEditor compact value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
               </div>
             )) : null}
           {editingScheduleId && participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}

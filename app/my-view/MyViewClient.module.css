@@ -40,24 +40,54 @@
 .state { padding: 8px 0 18px; color: #a5bad3; font-size: 13px; line-height: 1.5; }
 .state a { color: #a9d8ff; }
 .retry { margin-left: 8px; border: 0; background: transparent; color: #a9d8ff; font: inherit; cursor: pointer; text-decoration: underline; }
-.scheduleFilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
-.scheduleFilters button { border: 1px solid rgba(147,197,253,.24); border-radius: 4px; background: rgba(9,35,58,.75); color: #c6d9eb; padding: 6px 9px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
-.scheduleFilters button span { margin-left: 4px; color: #79d3ec; }
-.scheduleFilters button.activeFilter { border-color: #59cdf3; background: rgba(24,91,116,.52); color: #fff; }
+.scheduleSection .sectionHead { padding: 11px 0 10px; }
+.scheduleSection .sectionBody { padding-bottom: 8px; }
+.scheduleFilters { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 0 9px; }
+.scheduleFilters button { min-height: 24px; border: 1px solid rgba(147,197,253,.17); border-radius: 4px; background: rgba(8,29,48,.72); color: #aabfd4; padding: 3px 7px; font: inherit; font-size: 10px; line-height: 1.25; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.scheduleFilters button span { margin-left: 3px; color: #7eaac1; }
+.scheduleFilters button.activeFilter { border-color: rgba(89,205,243,.68); background: rgba(17,78,105,.43); color: #e8faff; box-shadow: inset 0 -1px 0 rgba(89,205,243,.5); }
+.scheduleFilters button.activeFilter span { color: #88e4f5; }
+.scheduleFilters button:hover, .scheduleFilters button:focus-visible { border-color: #59cdf3; color: #fff; }
+.scheduleRow { padding: 11px 0; align-items: center; }
+.scheduleRow .rowTitle { font-size: 15px; line-height: 1.3; font-weight: 800; }
+.scheduleRow .rowMeta { margin-top: 3px; font-size: 11.5px; }
+.scheduleDate { margin-bottom: 4px; color: #78cde9; font-size: 10px; line-height: 1.2; font-weight: 850; text-transform: uppercase; }
+.scheduleRow .rowActions { gap: 5px; }
 .rowActions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
 .rowActionButton { border: 0; padding: 0; background: none; color: #83e0db; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .rowActionButton:hover, .rowActionButton:focus-visible { color: #fff; text-decoration: underline; }
 .rowActionButton:disabled { opacity: .55; cursor: wait; }
-.participationTags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.participationTags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .participationTags span, .inSchedule { color: #82e1d4; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-.participationTags span { border: 1px solid rgba(94,234,212,.26); border-radius: 3px; padding: 3px 5px; }
+.participationTags span { color: var(--tag-color); border: 1px solid var(--tag-border); background: var(--tag-background); border-radius: 3px; padding: 2px 5px; font-size: 9px; line-height: 1.3; }
+.tagSelf { --tag-color: #78d7ee; --tag-border: rgba(120,215,238,.38); --tag-background: rgba(22,86,110,.16); }
+.tagTeam { --tag-color: #91b7ff; --tag-border: rgba(145,183,255,.36); --tag-background: rgba(50,91,165,.14); }
+.tagSponsoring { --tag-color: #f2c46b; --tag-border: rgba(242,196,107,.38); --tag-background: rgba(138,96,28,.13); }
+.tagPresenting { --tag-color: #c4a5f6; --tag-border: rgba(196,165,246,.4); --tag-background: rgba(100,64,155,.13); }
+.tagMeetings { --tag-color: #80dfcc; --tag-border: rgba(128,223,204,.39); --tag-background: rgba(24,111,94,.14); }
 .participationEditor { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(125,211,252,.2); border-radius: 5px; background: #071b2e; }
 .participationField { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .participationField legend { width: 100%; margin-bottom: 7px; color: #c8deed; font-size: 11px; font-weight: 800; }
 .participationField label { display: inline-flex; align-items: center; gap: 5px; color: #dbeafa; font-size: 12px; cursor: pointer; }
 .participationField input { accent-color: #2dd4bf; }
+.compactEditor { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 8px 12px; padding: 9px 11px; border-color: rgba(125,211,252,.15); background: rgba(7,27,46,.72); }
+.compactField { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.compactLegend { color: #85c9dc; font-size: 9px; line-height: 1.1; font-weight: 850; text-transform: uppercase; }
+.participationChoices { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.choiceChip { min-height: 24px; border: 1px solid rgba(147,197,253,.2); border-radius: 4px; padding: 3px 7px; background: rgba(5,20,35,.74); color: #b4cadb; font: inherit; font-size: 10px; line-height: 1.2; font-weight: 750; cursor: pointer; white-space: nowrap; }
+.choiceChip:hover, .choiceChip:focus-visible { color: #fff; border-color: var(--choice-accent); }
+.choiceSelected { color: var(--choice-accent); border-color: var(--choice-accent); background: var(--choice-background); }
+.choiceSelf { --choice-accent: #78d7ee; --choice-background: rgba(22,86,110,.35); }
+.choiceTeam { --choice-accent: #91b7ff; --choice-background: rgba(50,91,165,.32); }
+.choiceSponsoring { --choice-accent: #f2c46b; --choice-background: rgba(138,96,28,.28); }
+.choicePresenting { --choice-accent: #c4a5f6; --choice-background: rgba(100,64,155,.27); }
+.choiceMeetings { --choice-accent: #80dfcc; --choice-background: rgba(24,111,94,.28); }
 .editorActions { display: flex; justify-content: flex-end; gap: 12px; }
 .editorActions button { border: 1px solid rgba(125,211,252,.28); border-radius: 4px; padding: 6px 12px; background: rgba(13,51,75,.8); color: #dbeafa; font-size: 12px; font-weight: 800; cursor: pointer; }
+.compactEditor .editorActions { grid-column: 1 / -1; gap: 7px; }
+.compactEditor .editorActions button { border-color: rgba(89,205,243,.46); padding: 4px 10px; background: rgba(19,89,117,.58); color: #e8faff; font-size: 10px; line-height: 1.2; }
+.compactEditor .editorActions button:first-child { border-color: transparent; background: transparent; color: #9fb7cb; }
+.compactEditor .editorActions button:hover, .compactEditor .editorActions button:focus-visible { color: #fff; border-color: #59cdf3; }
 .editorActions button:disabled { opacity: .5; }
 .actionError { color: #ffc4c4; font-size: 12px; line-height: 1.4; padding: 8px 0; }
 .listBlock { border-top: 1px solid rgba(147,197,253,.12); }
@@ -70,6 +100,9 @@
 @media (max-width: 680px) {
   .listEvent, .row { grid-template-columns: minmax(0,1fr); }
   .rowActions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 1280px) {
+  .compactEditor { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 1280px) {
   .snapshotRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
