@@ -16,11 +16,11 @@
 .heading { margin: 0; color: #fff; font-size: 40px; line-height: 1.04; font-weight: 950; text-shadow: 0 18px 32px rgba(0,0,0,.28); }
 .intro { max-width: 700px; margin: 0; color: #d8ecff; font-size: 17px; line-height: 1.45; font-weight: 700; }
 .supporting { max-width: 700px; margin: 0; color: #b7c8db; font-size: 13.5px; line-height: 1.68; }
-.snapshot { border: 1px solid rgba(125,211,252,.2); border-radius: 8px; overflow: hidden; background: #071b2e; }
-.snapshotRow { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
-.snapshotRow + .snapshotRow { border-top: 1px solid rgba(125,211,252,.15); }
-.snapshotItem { display: grid; grid-template-columns: 13px minmax(0,1fr); grid-template-rows: 12px auto; align-content: start; column-gap: 5px; row-gap: 4px; min-width: 0; min-height: 64px; box-sizing: border-box; padding: 8px 11px; overflow: hidden; }
-.snapshotItem + .snapshotItem { border-left: 1px solid rgba(125,211,252,.15); }
+.snapshot { border: 1px solid rgba(125,211,252,.12); border-radius: 8px; overflow: hidden; background: #071b2e; }
+.snapshotRow { position: relative; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.snapshotRow + .snapshotRow::before { content: ""; position: absolute; z-index: 1; top: 0; left: 2%; right: 2%; height: 1px; background: linear-gradient(90deg,transparent,rgba(89,205,243,.3) 50%,transparent); box-shadow: 0 0 8px rgba(56,189,248,.16); pointer-events: none; }
+.snapshotItem { position: relative; display: grid; grid-template-columns: 13px minmax(0,1fr); grid-template-rows: 12px auto; align-content: start; column-gap: 5px; row-gap: 4px; min-width: 0; min-height: 64px; box-sizing: border-box; padding: 7px 10px; overflow: hidden; }
+.snapshotItem + .snapshotItem::before { content: ""; position: absolute; left: 0; top: 13%; bottom: 13%; width: 1px; background: linear-gradient(180deg,transparent,rgba(89,205,243,.24) 50%,transparent); box-shadow: 0 0 7px rgba(56,189,248,.15); pointer-events: none; }
 .snapshotIcon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; }
 .snapshotIcon svg { width: 13px; height: 13px; }
 .snapshotLabel { min-width: 0; color: #8fbfff; font-size: 9px; line-height: 1.1; font-weight: 900; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -42,8 +42,8 @@
 .retry { margin-left: 8px; border: 0; background: transparent; color: #a9d8ff; font: inherit; cursor: pointer; text-decoration: underline; }
 @media (max-width: 1280px) {
   .snapshotRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .snapshotItem:nth-child(odd) { border-left: 0; }
-  .snapshotItem:nth-child(n+3) { border-top: 1px solid rgba(125,211,252,.15); }
+  .snapshotItem:nth-child(odd)::before { display: none; }
+  .snapshotItem:nth-child(n+3)::after { content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 1px; background: linear-gradient(90deg,transparent,rgba(89,205,243,.18) 50%,transparent); pointer-events: none; }
 }
 @media (max-width: 900px) {
   .layout { display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding-top: 40px; }
