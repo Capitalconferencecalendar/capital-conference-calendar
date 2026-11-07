@@ -5,9 +5,32 @@ import { createSupabaseBrowserClient } from "./browser";
 
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
+export type AttendanceScope = "self" | "team" | null;
+export type ScheduleParticipation = {
+  attendanceScope: AttendanceScope;
+  isSponsoring: boolean;
+  isPresenting: boolean;
+  isTakingMeetings: boolean;
+};
+export type ScheduleEntry = ScheduleParticipation & { eventId: string };
+
+const emptyParticipation: ScheduleParticipation = {
+  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false,
+};
+
+function participationColumns(value: ScheduleParticipation) {
+  return {
+    attendance_scope: value.attendanceScope,
+    is_sponsoring: value.isSponsoring,
+    is_presenting: value.isPresenting,
+    is_taking_meetings: value.isTakingMeetings,
+  };
+}
+
 export function useEventSchedule() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [eventIds, setEventIds] = useState<string[]>([]);
+  const [entries, setEntries] = useState<ScheduleEntry[]>([]);
   const [status, setStatus] = useState<ScheduleStatus>("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +54,7 @@ export function useEventSchedule() {
     }
     if (!sessionData.session) {
       setEventIds([]);
+      setEntries([]);
       setStatus("anonymous");
       return;
     }
@@ -38,12 +62,13 @@ export function useEventSchedule() {
     if (version !== readVersion.current) return;
     if (userError || !userData.user) {
       setEventIds([]);
+      setEntries([]);
       setStatus("anonymous");
       return;
     }
     const { data, error: readError } = await supabase
       .from("user_schedule")
-      .select("event_id")
+      .select("event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings")
       .eq("user_id", userData.user.id)
       .order("created_at", { ascending: true });
     if (version !== readVersion.current) return;
@@ -53,6 +78,13 @@ export function useEventSchedule() {
       return;
     }
     setEventIds((data || []).map((row) => row.event_id));
+    setEntries((data || []).map((row) => ({
+      eventId: row.event_id,
+      attendanceScope: row.attendance_scope as AttendanceScope,
+      isSponsoring: row.is_sponsoring,
+      isPresenting: row.is_presenting,
+      isTakingMeetings: row.is_taking_meetings,
+    })));
     setStatus("ready");
   }, [supabase]);
 
@@ -63,11 +95,13 @@ export function useEventSchedule() {
       if (event === "SIGNED_IN") {
         readVersion.current += 1;
         setEventIds([]);
+        setEntries([]);
         setStatus("loading");
       }
       if (event === "SIGNED_OUT") {
         readVersion.current += 1;
         setEventIds([]);
+        setEntries([]);
         setStatus("anonymous");
       }
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
@@ -95,7 +129,7 @@ export function useEventSchedule() {
     return data.user.id;
   }, [supabase]);
 
-  const addToSchedule = useCallback(async (ids: string[]) => {
+  const addToSchedule = useCallback(async (ids: string[], participation: ScheduleParticipation = emptyParticipation) => {
     const userId = await currentUserId();
     if (!userId || !supabase) return false;
     const uniqueIds = [...new Set(ids.filter(Boolean))];
@@ -103,10 +137,26 @@ export function useEventSchedule() {
     setBusy(true);
     try {
       const { error: writeError } = await supabase.from("user_schedule").upsert(
-        uniqueIds.map((eventId) => ({ user_id: userId, event_id: eventId })),
+        uniqueIds.map((eventId) => ({ user_id: userId, event_id: eventId, ...participationColumns(participation) })),
         { onConflict: "user_id,event_id", ignoreDuplicates: true }
       );
       if (writeError) throw writeError;
+      await refreshSchedule();
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }, [currentUserId, refreshSchedule, supabase]);
+
+  const setParticipation = useCallback(async (eventId: string, participation: ScheduleParticipation) => {
+    const userId = await currentUserId();
+    if (!userId || !supabase) return false;
+    setBusy(true);
+    try {
+      const { data, error: writeError } = await supabase.from("user_schedule")
+        .update(participationColumns(participation))
+        .eq("user_id", userId).eq("event_id", eventId).select("event_id").maybeSingle();
+      if (writeError || !data) throw new Error("Could not save participation. Try again.");
       await refreshSchedule();
       return true;
     } finally {
@@ -144,5 +194,5 @@ export function useEventSchedule() {
     }
   }, [currentUserId, refreshSchedule, supabase]);
 
-  return { eventIds, status, error, busy, refreshSchedule, addToSchedule, removeFromSchedule, clearSchedule };
+  return { eventIds, entries, status, error, busy, refreshSchedule, addToSchedule, setParticipation, removeFromSchedule, clearSchedule };
 }

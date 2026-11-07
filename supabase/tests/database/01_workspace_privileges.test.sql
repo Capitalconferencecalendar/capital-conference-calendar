@@ -85,7 +85,7 @@ select is(
   (select count(*) from pg_policies
    where schemaname = 'public'
      and tablename in ('profiles', 'user_schedule', 'lists', 'list_events', 'saved_views')),
-  18::bigint,
+  19::bigint,
   'Expected ownership policies exist'
 );
 

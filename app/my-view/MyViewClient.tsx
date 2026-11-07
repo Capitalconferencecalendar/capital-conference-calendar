@@ -6,13 +6,49 @@ import ControlPanel from "../components/platform/ControlPanel";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
-import { useEventSchedule } from "../../lib/supabase/useEventSchedule";
+import { useEventSchedule, type ScheduleParticipation } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
+import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
+type ScheduleFilter = "all" | "self" | "team" | "sponsoring" | "presenting" | "meetings";
+const blankParticipation: ScheduleParticipation = {
+  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false,
+};
+const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: ScheduleParticipation) => boolean }[] = [
+  { key: "all", label: "All", matches: () => true },
+  { key: "self", label: "I'm attending", matches: (entry) => entry.attendanceScope === "self" },
+  { key: "team", label: "Team attending", matches: (entry) => entry.attendanceScope === "team" },
+  { key: "sponsoring", label: "Sponsoring", matches: (entry) => entry.isSponsoring },
+  { key: "presenting", label: "Presenting", matches: (entry) => entry.isPresenting },
+  { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
+];
+
+function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel }: {
+  value: ScheduleParticipation; onChange: (value: ScheduleParticipation) => void;
+  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string;
+}) {
+  return <div className={styles.participationEditor}>
+    <fieldset className={styles.participationField}>
+      <legend>Who is attending?</legend>
+      <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "self"} onChange={() => onChange({ ...value, attendanceScope: "self" })} /> I&apos;m attending</label>
+      <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "team"} onChange={() => onChange({ ...value, attendanceScope: "team" })} /> Someone from my team</label>
+    </fieldset>
+    <fieldset className={styles.participationField}>
+      <legend>Participation</legend>
+      <label><input type="checkbox" checked={value.isSponsoring} onChange={(event) => onChange({ ...value, isSponsoring: event.target.checked })} /> Sponsoring</label>
+      <label><input type="checkbox" checked={value.isPresenting} onChange={(event) => onChange({ ...value, isPresenting: event.target.checked })} /> Presenting</label>
+      <label><input type="checkbox" checked={value.isTakingMeetings} onChange={(event) => onChange({ ...value, isTakingMeetings: event.target.checked })} /> Taking meetings</label>
+    </fieldset>
+    <div className={styles.editorActions}>
+      <button type="button" onClick={onCancel} disabled={saving}>Cancel</button>
+      <button type="button" onClick={onSave} disabled={saving}>{saving ? "Saving..." : submitLabel}</button>
+    </div>
+  </div>;
+}
 
 const emptyFilters: PlatformFiltersState = {
   dateRange: "all", country: [], region: [], state: [], cities: [], sectorThemes: [],
@@ -89,8 +125,8 @@ function Section({ id, title, count, open, onToggle, children }: { id: string; t
 }
 
 export default function MyViewClient() {
-  const { eventIds, status: scheduleStatus, error: scheduleError, refreshSchedule } = useEventSchedule();
-  const { lists, status: listsStatus, error: listsError, refreshLists } = useMyLists();
+  const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
+  const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, removeEventsFromList } = useMyLists();
   const { views, status: viewsStatus, error: viewsError, refreshSavedViews } = useSavedViews();
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const [listsOpen, setListsOpen] = useState(false);
@@ -107,6 +143,15 @@ export default function MyViewClient() {
   const [listsRailOpen, setListsRailOpen] = useState(false);
   const [viewsRailOpen, setViewsRailOpen] = useState(false);
   const [railActionMessage, setRailActionMessage] = useState("");
+  const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
+  const [expandedListId, setExpandedListId] = useState<string | null>(null);
+  const [listDetails, setListDetails] = useState<Map<string, DiscoveryEvent>>(new Map());
+  const [listDetailStatus, setListDetailStatus] = useState<DetailStatus>("idle");
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [promoting, setPromoting] = useState<{ listId: string; eventId: string } | null>(null);
+  const [participationDraft, setParticipationDraft] = useState<ScheduleParticipation>(blankParticipation);
+  const [participationError, setParticipationError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -177,7 +222,86 @@ export default function MyViewClient() {
     return () => controller.abort();
   }, [scheduleStatus, eventIds, detailRetry]);
 
+  const expandedList = lists.find((list) => list.id === expandedListId);
+  const expandedEventIds = expandedList?.eventIds;
+  useEffect(() => {
+    if (!expandedEventIds?.length) {
+      setListDetails(new Map());
+      setListDetailStatus("idle");
+      return;
+    }
+    const controller = new AbortController();
+    setListDetailStatus("loading");
+    async function hydrateList(ids: string[]) {
+      try {
+        const found = new Map<string, DiscoveryEvent>();
+        for (let offset = 0; offset < ids.length; offset += 25) {
+          const params = new URLSearchParams({ schedule: "1", limit: "30" });
+          ids.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
+          const response = await fetch(`/api/events?${params}`, { signal: controller.signal, cache: "no-store" });
+          if (!response.ok) throw new Error("Could not load tracked events.");
+          const page = await response.json() as EventPage;
+          page.events.forEach((event) => found.set(event.id, event));
+        }
+        if (!controller.signal.aborted) { setListDetails(found); setListDetailStatus("ready"); }
+      } catch {
+        if (!controller.signal.aborted) setListDetailStatus("error");
+      }
+    }
+    void hydrateList(expandedEventIds);
+    return () => controller.abort();
+  }, [expandedEventIds]);
+
   const detailRows = useMemo(() => eventIds.map((id) => ({ id, event: details.get(id) })), [eventIds, details]);
+  const scheduleEntriesById = useMemo(() => new Map(entries.map((entry) => [entry.eventId, entry])), [entries]);
+  const orderedScheduleRows = useMemo(() => [...detailRows].sort((a, b) =>
+    (a.event?.startDate || "9999-12-31").localeCompare(b.event?.startDate || "9999-12-31") ||
+    (a.event?.title || a.id).localeCompare(b.event?.title || b.id)
+  ), [detailRows]);
+  const filteredScheduleRows = orderedScheduleRows.filter(({ id }) => scheduleFilters.find((filter) => filter.key === scheduleFilter)?.matches(scheduleEntriesById.get(id) || blankParticipation));
+
+  const beginScheduleEdit = (eventId: string) => {
+    const entry = scheduleEntriesById.get(eventId);
+    setParticipationDraft(entry ? { attendanceScope: entry.attendanceScope, isSponsoring: entry.isSponsoring, isPresenting: entry.isPresenting, isTakingMeetings: entry.isTakingMeetings } : blankParticipation);
+    setParticipationError("");
+    setPromoting(null);
+    setEditingScheduleId(eventId);
+  };
+  const beginPromotion = (listId: string, eventId: string) => {
+    setParticipationDraft(blankParticipation);
+    setParticipationError("");
+    setEditingScheduleId(null);
+    setPromoting({ listId, eventId });
+  };
+  const saveParticipation = async () => {
+    setActionBusy(true);
+    setParticipationError("");
+    try {
+      if (editingScheduleId) {
+        if (!await setParticipation(editingScheduleId, participationDraft)) return;
+        setEditingScheduleId(null);
+      } else if (promoting) {
+        const { listId, eventId } = promoting;
+        const result = await promoteTrackedEvent(eventId, listId,
+          (ids) => addToSchedule(ids, participationDraft), removeEventsFromList);
+        setPromoting(null);
+        if (result === "added-but-tracked") {
+          setParticipationError("Added to Schedule, but could not remove it from this list. Use Remove from list to retry.");
+        }
+      }
+    } catch {
+      setParticipationError(editingScheduleId
+        ? "Could not save participation. Try again."
+        : "Could not add to Schedule. The event remains in your list. Try again.");
+    } finally { setActionBusy(false); }
+  };
+  const removeTrackedScheduled = async (listId: string, eventId: string) => {
+    setActionBusy(true);
+    setParticipationError("");
+    try { await removeEventsFromList(listId, [eventId]); }
+    catch { setParticipationError("Could not remove this event from the list. It remains in Schedule."); }
+    finally { setActionBusy(false); }
+  };
   const { topCity, topCategory, topAudience, topSector, nextEvent } = useMemo(() => {
     const scheduledEvents = detailRows.flatMap(({ event }) => event ? [event] : []);
     const cityCounts = new Map<string, { label: string; count: number }>();
@@ -296,29 +420,73 @@ export default function MyViewClient() {
         {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
 
         <Section id="my-schedule" title="My Schedule" count={countLabel(scheduleStatus, eventIds.length, "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
+          {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
+            {scheduleFilters.map((filter) => <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
+              {filter.label} <span>{entries.filter(filter.matches).length}</span>
+            </button>)}
+          </div> : null}
           {scheduleStatus === "loading" ? <div className={styles.state}>Loading your schedule...</div> :
             scheduleStatus === "error" ? <div className={styles.state}>{scheduleError}<button className={styles.retry} type="button" onClick={() => void refreshSchedule()}>Retry</button></div> :
             scheduleStatus === "ready" && !eventIds.length ? <div className={styles.state}>No scheduled conferences yet. <Link href="/discovery">Explore Discovery</Link> to add one.</div> :
             scheduleStatus === "ready" && detailStatus === "loading" ? <div className={styles.state}>Loading conference details...</div> :
             scheduleStatus === "ready" && detailStatus === "error" ? <div className={styles.state}>{detailError}<button className={styles.retry} type="button" onClick={() => setDetailRetry((value) => value + 1)}>Retry</button></div> :
-            scheduleStatus === "ready" ? detailRows.map(({ id, event }) => (
+            scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
+            scheduleStatus === "ready" ? filteredScheduleRows.map(({ id, event }) => (
               <div className={styles.row} key={id}>
                 <div className={styles.rowMain}>
                   <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
-                  <div className={styles.rowMeta}>{event ? [dateLabel(event.startDate), [event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
+                  <div className={styles.rowMeta}>{event ? [dateLabel(event.startDate), [event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer, event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
+                  {(scheduleEntriesById.get(id)?.attendanceScope || scheduleEntriesById.get(id)?.isSponsoring || scheduleEntriesById.get(id)?.isPresenting || scheduleEntriesById.get(id)?.isTakingMeetings) ? <div className={styles.participationTags}>
+                    {scheduleEntriesById.get(id)?.attendanceScope === "self" ? <span>I&apos;m attending</span> : null}
+                    {scheduleEntriesById.get(id)?.attendanceScope === "team" ? <span>Team attending</span> : null}
+                    {scheduleEntriesById.get(id)?.isSponsoring ? <span>Sponsoring</span> : null}
+                    {scheduleEntriesById.get(id)?.isPresenting ? <span>Presenting</span> : null}
+                    {scheduleEntriesById.get(id)?.isTakingMeetings ? <span>Taking meetings</span> : null}
+                  </div> : null}
                 </div>
-                {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open event</Link> : null}
+                <div className={styles.rowActions}>
+                  {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open event</Link> : null}
+                  <button className={styles.rowActionButton} type="button" onClick={() => beginScheduleEdit(id)}>{scheduleEntriesById.get(id)?.attendanceScope ? "Edit participation" : "Set participation"}</button>
+                </div>
+                {editingScheduleId === id ? <ParticipationEditor value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
               </div>
             )) : null}
+          {editingScheduleId && participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
         </Section>
 
         <Section id="my-lists" title="My Saved Lists" count={countLabel(listsStatus, lists.length, "lists")} open={listsOpen} onToggle={() => setListsOpen((value) => !value)}>
           {listsStatus === "loading" ? <div className={styles.state}>Loading your lists...</div> :
             listsStatus === "error" ? <div className={styles.state}>{listsError}<button className={styles.retry} type="button" onClick={() => void refreshLists()}>Retry</button></div> :
             listsStatus === "ready" && !lists.length ? <div className={styles.state}>No saved lists yet. <Link href="/discovery">Select events in Discovery</Link> to create one.</div> :
-            listsStatus === "ready" ? lists.map((list) => <div className={styles.row} key={list.id}>
-              <div className={styles.rowMain}><div className={styles.rowTitle}>{list.name}</div><div className={styles.rowMeta}>{list.eventIds.length} events{list.createdAt ? ` · Created ${savedDate(list.createdAt)}` : ""}</div></div>
-              <Link className={styles.rowAction} href={`/discovery?savedList=${encodeURIComponent(list.id)}`}>Load list</Link>
+            listsStatus === "ready" ? lists.map((list) => <div className={styles.listBlock} key={list.id}>
+              <div className={styles.row}>
+                <div className={styles.rowMain}>
+                  <button className={styles.listToggle} type="button" aria-expanded={expandedListId === list.id} onClick={() => setExpandedListId(expandedListId === list.id ? null : list.id)}>{list.name} <span aria-hidden="true">{expandedListId === list.id ? "▾" : "▸"}</span></button>
+                  <div className={styles.rowMeta}>{list.eventIds.length} tracked events{list.createdAt ? ` · Created ${savedDate(list.createdAt)}` : ""}</div>
+                </div>
+                <Link className={styles.rowAction} href={`/discovery?savedList=${encodeURIComponent(list.id)}`}>Load list</Link>
+              </div>
+              {expandedListId === list.id ? <div className={styles.listEvents}>
+                {!list.eventIds.length ? <div className={styles.state}>No tracked events in this list.</div> :
+                  (listDetailStatus === "loading" || listDetailStatus === "idle") ? <div className={styles.state}>Loading tracked events...</div> :
+                  listDetailStatus === "error" ? <div className={styles.state}>Could not load event details. The list is unchanged.</div> :
+                  list.eventIds.map((id) => {
+                    const event = listDetails.get(id);
+                    const scheduled = eventIds.includes(id);
+                    return <div className={styles.listEvent} key={id}>
+                      <div className={styles.rowMain}>
+                        <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
+                        <div className={styles.rowMeta}>{event ? [dateLabel(event.startDate), [event.city, event.state || event.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : "This tracked event is not in the current approved event index. It remains in your list."}</div>
+                      </div>
+                      <div className={styles.rowActions}>
+                        {scheduled ? <><span className={styles.inSchedule}>In Schedule</span><button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => void removeTrackedScheduled(list.id, id)}>Remove from list</button></> :
+                          <button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => beginPromotion(list.id, id)}>Add to Schedule</button>}
+                      </div>
+                      {promoting?.listId === list.id && promoting.eventId === id ? <ParticipationEditor value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setPromoting(null)} saving={actionBusy || scheduleBusy || listsBusy} submitLabel="Add to Schedule" /> : null}
+                    </div>;
+                  })}
+                {participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
+              </div> : null}
             </div>) : null}
         </Section>
 

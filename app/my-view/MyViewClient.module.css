@@ -40,6 +40,37 @@
 .state { padding: 8px 0 18px; color: #a5bad3; font-size: 13px; line-height: 1.5; }
 .state a { color: #a9d8ff; }
 .retry { margin-left: 8px; border: 0; background: transparent; color: #a9d8ff; font: inherit; cursor: pointer; text-decoration: underline; }
+.scheduleFilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
+.scheduleFilters button { border: 1px solid rgba(147,197,253,.24); border-radius: 4px; background: rgba(9,35,58,.75); color: #c6d9eb; padding: 6px 9px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.scheduleFilters button span { margin-left: 4px; color: #79d3ec; }
+.scheduleFilters button.activeFilter { border-color: #59cdf3; background: rgba(24,91,116,.52); color: #fff; }
+.rowActions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+.rowActionButton { border: 0; padding: 0; background: none; color: #83e0db; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.rowActionButton:hover, .rowActionButton:focus-visible { color: #fff; text-decoration: underline; }
+.rowActionButton:disabled { opacity: .55; cursor: wait; }
+.participationTags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.participationTags span, .inSchedule { color: #82e1d4; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.participationTags span { border: 1px solid rgba(94,234,212,.26); border-radius: 3px; padding: 3px 5px; }
+.participationEditor { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(125,211,252,.2); border-radius: 5px; background: #071b2e; }
+.participationField { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.participationField legend { width: 100%; margin-bottom: 7px; color: #c8deed; font-size: 11px; font-weight: 800; }
+.participationField label { display: inline-flex; align-items: center; gap: 5px; color: #dbeafa; font-size: 12px; cursor: pointer; }
+.participationField input { accent-color: #2dd4bf; }
+.editorActions { display: flex; justify-content: flex-end; gap: 12px; }
+.editorActions button { border: 1px solid rgba(125,211,252,.28); border-radius: 4px; padding: 6px 12px; background: rgba(13,51,75,.8); color: #dbeafa; font-size: 12px; font-weight: 800; cursor: pointer; }
+.editorActions button:disabled { opacity: .5; }
+.actionError { color: #ffc4c4; font-size: 12px; line-height: 1.4; padding: 8px 0; }
+.listBlock { border-top: 1px solid rgba(147,197,253,.12); }
+.listBlock:first-child { border-top: 0; }
+.listBlock > .row { border: 0; }
+.listToggle { border: 0; padding: 0; background: none; color: #e8f2ff; font: inherit; font-size: 14px; font-weight: 750; text-align: left; cursor: pointer; }
+.listToggle span { color: #8fbfff; }
+.listEvents { max-height: 360px; overflow-y: auto; padding: 0 0 10px 12px; border-left: 1px solid rgba(89,205,243,.2); }
+.listEvent { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(147,197,253,.1); }
+@media (max-width: 680px) {
+  .listEvent, .row { grid-template-columns: minmax(0,1fr); }
+  .rowActions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+}
 @media (max-width: 1280px) {
   .snapshotRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .snapshotItem:nth-child(odd)::before { display: none; }
