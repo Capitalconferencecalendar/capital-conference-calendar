@@ -6,16 +6,18 @@ import { createSupabaseBrowserClient } from "./browser";
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
 export type AttendanceScope = "self" | "team" | null;
+export type ScheduleTargetAudience = "public_companies" | "private_companies" | "investors" | "service_providers";
 export type ScheduleParticipation = {
   attendanceScope: AttendanceScope;
   isSponsoring: boolean;
   isPresenting: boolean;
   isTakingMeetings: boolean;
+  targetAudiences: ScheduleTargetAudience[];
 };
 export type ScheduleEntry = ScheduleParticipation & { eventId: string };
 
 const emptyParticipation: ScheduleParticipation = {
-  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false,
+  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
 };
 
 function participationColumns(value: ScheduleParticipation) {
@@ -24,6 +26,7 @@ function participationColumns(value: ScheduleParticipation) {
     is_sponsoring: value.isSponsoring,
     is_presenting: value.isPresenting,
     is_taking_meetings: value.isTakingMeetings,
+    target_audiences: value.targetAudiences,
   };
 }
 
@@ -68,7 +71,7 @@ export function useEventSchedule() {
     }
     const { data, error: readError } = await supabase
       .from("user_schedule")
-      .select("event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings")
+      .select("event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings,target_audiences")
       .eq("user_id", userData.user.id)
       .order("created_at", { ascending: true });
     if (version !== readVersion.current) return;
@@ -84,6 +87,7 @@ export function useEventSchedule() {
       isSponsoring: row.is_sponsoring,
       isPresenting: row.is_presenting,
       isTakingMeetings: row.is_taking_meetings,
+      targetAudiences: row.target_audiences as ScheduleTargetAudience[],
     })));
     setStatus("ready");
   }, [supabase]);

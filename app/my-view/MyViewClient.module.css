@@ -60,18 +60,17 @@
 .participationTags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .participationTags span, .inSchedule { color: #82e1d4; font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .participationTags span { color: var(--tag-color); border: 1px solid var(--tag-border); background: var(--tag-background); border-radius: 3px; padding: 2px 5px; font-size: 9px; line-height: 1.3; }
+.lookingFor { margin-top: 5px; color: #a9c4d4; font-size: 10px; line-height: 1.4; }
+.lookingFor span { margin-right: 5px; color: #78cde9; font-size: 9px; font-weight: 800; text-transform: uppercase; }
 .tagSelf { --tag-color: #78d7ee; --tag-border: rgba(120,215,238,.38); --tag-background: rgba(22,86,110,.16); }
 .tagTeam { --tag-color: #91b7ff; --tag-border: rgba(145,183,255,.36); --tag-background: rgba(50,91,165,.14); }
 .tagSponsoring { --tag-color: #f2c46b; --tag-border: rgba(242,196,107,.38); --tag-background: rgba(138,96,28,.13); }
 .tagPresenting { --tag-color: #c4a5f6; --tag-border: rgba(196,165,246,.4); --tag-background: rgba(100,64,155,.13); }
 .tagMeetings { --tag-color: #80dfcc; --tag-border: rgba(128,223,204,.39); --tag-background: rgba(24,111,94,.14); }
 .participationEditor { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(125,211,252,.2); border-radius: 5px; background: #071b2e; }
-.participationField { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.participationField legend { width: 100%; margin-bottom: 7px; color: #c8deed; font-size: 11px; font-weight: 800; }
-.participationField label { display: inline-flex; align-items: center; gap: 5px; color: #dbeafa; font-size: 12px; cursor: pointer; }
-.participationField input { accent-color: #2dd4bf; }
 .compactEditor { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 8px 12px; padding: 9px 11px; border-color: rgba(125,211,252,.15); background: rgba(7,27,46,.72); }
 .compactField { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.meetingField { grid-column: 1 / -1; }
 .compactLegend { color: #85c9dc; font-size: 9px; line-height: 1.1; font-weight: 850; text-transform: uppercase; }
 .participationChoices { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .choiceChip { min-height: 24px; border: 1px solid rgba(147,197,253,.2); border-radius: 4px; padding: 3px 7px; background: rgba(5,20,35,.74); color: #b4cadb; font: inherit; font-size: 10px; line-height: 1.2; font-weight: 750; cursor: pointer; white-space: nowrap; }
@@ -82,6 +81,7 @@
 .choiceSponsoring { --choice-accent: #f2c46b; --choice-background: rgba(138,96,28,.28); }
 .choicePresenting { --choice-accent: #c4a5f6; --choice-background: rgba(100,64,155,.27); }
 .choiceMeetings { --choice-accent: #80dfcc; --choice-background: rgba(24,111,94,.28); }
+.choiceMeeting { --choice-accent: #93c5fd; --choice-background: rgba(38,80,133,.28); }
 .editorActions { display: flex; justify-content: flex-end; gap: 12px; }
 .editorActions button { border: 1px solid rgba(125,211,252,.28); border-radius: 4px; padding: 6px 12px; background: rgba(13,51,75,.8); color: #dbeafa; font-size: 12px; font-weight: 800; cursor: pointer; }
 .compactEditor .editorActions { grid-column: 1 / -1; gap: 7px; }

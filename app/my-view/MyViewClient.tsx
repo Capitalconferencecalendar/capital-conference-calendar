@@ -6,7 +6,7 @@ import ControlPanel from "../components/platform/ControlPanel";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
-import { useEventSchedule, type ScheduleParticipation } from "../../lib/supabase/useEventSchedule";
+import { useEventSchedule, type ScheduleParticipation, type ScheduleTargetAudience } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
@@ -16,8 +16,14 @@ type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
 type ScheduleFilter = "all" | "self" | "team" | "sponsoring" | "presenting" | "meetings";
 const blankParticipation: ScheduleParticipation = {
-  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false,
+  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
 };
+const meetingAudiences: { value: ScheduleTargetAudience; label: string }[] = [
+  { value: "public_companies", label: "Public Companies" },
+  { value: "private_companies", label: "Private Companies" },
+  { value: "investors", label: "Investors" },
+  { value: "service_providers", label: "Service Providers" },
+];
 const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: ScheduleParticipation) => boolean }[] = [
   { key: "all", label: "All", matches: () => true },
   { key: "self", label: "I'm attending", matches: (entry) => entry.attendanceScope === "self" },
@@ -27,12 +33,12 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
   { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
 ];
 
-function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel, compact = false }: {
+function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel }: {
   value: ScheduleParticipation; onChange: (value: ScheduleParticipation) => void;
-  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string; compact?: boolean;
+  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string;
 }) {
-  return <div className={`${styles.participationEditor} ${compact ? styles.compactEditor : ""}`}>
-    {compact ? <><div className={styles.compactField} role="group" aria-label="Who's attending">
+  return <div className={`${styles.participationEditor} ${styles.compactEditor}`}>
+    <div className={styles.compactField} role="group" aria-label="Who's attending">
       <div className={styles.compactLegend}>Who&apos;s attending</div>
       <div className={styles.participationChoices}>
         <button type="button" className={`${styles.choiceChip} ${styles.choiceSelf} ${value.attendanceScope === "self" ? styles.choiceSelected : ""}`} aria-pressed={value.attendanceScope === "self"} onClick={() => onChange({ ...value, attendanceScope: "self" })}>I&apos;m attending</button>
@@ -46,19 +52,17 @@ function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submit
         <button type="button" className={`${styles.choiceChip} ${styles.choicePresenting} ${value.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={value.isPresenting} onClick={() => onChange({ ...value, isPresenting: !value.isPresenting })}>Presenting</button>
         <button type="button" className={`${styles.choiceChip} ${styles.choiceMeetings} ${value.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={value.isTakingMeetings} onClick={() => onChange({ ...value, isTakingMeetings: !value.isTakingMeetings })}>Taking meetings</button>
       </div>
-    </div></> : <>
-      <fieldset className={styles.participationField}>
-        <legend>Who is attending?</legend>
-        <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "self"} onChange={() => onChange({ ...value, attendanceScope: "self" })} /> I&apos;m attending</label>
-        <label><input type="radio" name="attendance-scope" checked={value.attendanceScope === "team"} onChange={() => onChange({ ...value, attendanceScope: "team" })} /> Someone from my team</label>
-      </fieldset>
-      <fieldset className={styles.participationField}>
-        <legend>Participation</legend>
-        <label><input type="checkbox" checked={value.isSponsoring} onChange={(event) => onChange({ ...value, isSponsoring: event.target.checked })} /> Sponsoring</label>
-        <label><input type="checkbox" checked={value.isPresenting} onChange={(event) => onChange({ ...value, isPresenting: event.target.checked })} /> Presenting</label>
-        <label><input type="checkbox" checked={value.isTakingMeetings} onChange={(event) => onChange({ ...value, isTakingMeetings: event.target.checked })} /> Taking meetings</label>
-      </fieldset>
-    </>}
+    </div>
+    <div className={`${styles.compactField} ${styles.meetingField}`} role="group" aria-label="Looking to meet">
+      <div className={styles.compactLegend}>Looking to meet</div>
+      <div className={styles.participationChoices}>
+        {meetingAudiences.map(({ value: audience, label }) => <button key={audience} type="button"
+          className={`${styles.choiceChip} ${styles.choiceMeeting} ${value.targetAudiences.includes(audience) ? styles.choiceSelected : ""}`}
+          aria-pressed={value.targetAudiences.includes(audience)}
+          onClick={() => onChange({ ...value, targetAudiences: value.targetAudiences.includes(audience)
+            ? value.targetAudiences.filter((item) => item !== audience) : [...value.targetAudiences, audience] })}>{label}</button>)}
+      </div>
+    </div>
     <div className={styles.editorActions}>
       <button type="button" onClick={onCancel} disabled={saving}>Cancel</button>
       <button type="button" onClick={onSave} disabled={saving}>{saving ? "Saving..." : submitLabel}</button>
@@ -278,7 +282,7 @@ export default function MyViewClient() {
 
   const beginScheduleEdit = (eventId: string) => {
     const entry = scheduleEntriesById.get(eventId);
-    setParticipationDraft(entry ? { attendanceScope: entry.attendanceScope, isSponsoring: entry.isSponsoring, isPresenting: entry.isPresenting, isTakingMeetings: entry.isTakingMeetings } : blankParticipation);
+    setParticipationDraft(entry ? { attendanceScope: entry.attendanceScope, isSponsoring: entry.isSponsoring, isPresenting: entry.isPresenting, isTakingMeetings: entry.isTakingMeetings, targetAudiences: [...entry.targetAudiences] } : blankParticipation);
     setParticipationError("");
     setPromoting(null);
     setEditingScheduleId(eventId);
@@ -460,12 +464,15 @@ export default function MyViewClient() {
                     {scheduleEntriesById.get(id)?.isPresenting ? <span className={styles.tagPresenting}>Presenting</span> : null}
                     {scheduleEntriesById.get(id)?.isTakingMeetings ? <span className={styles.tagMeetings}>Taking meetings</span> : null}
                   </div> : null}
+                  {scheduleEntriesById.get(id)?.targetAudiences.length ? <div className={styles.lookingFor}>
+                    <span>Looking for</span> {meetingAudiences.filter(({ value }) => scheduleEntriesById.get(id)?.targetAudiences.includes(value)).map(({ label }) => label).join(" · ")}
+                  </div> : null}
                 </div>
                 <div className={styles.rowActions}>
                   {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open event</Link> : null}
                   <button className={styles.rowActionButton} type="button" onClick={() => beginScheduleEdit(id)}>{scheduleEntriesById.get(id)?.attendanceScope ? "Edit participation" : "Set participation"}</button>
                 </div>
-                {editingScheduleId === id ? <ParticipationEditor compact value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
+                {editingScheduleId === id ? <ParticipationEditor value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
               </div>
             )) : null}
           {editingScheduleId && participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
