@@ -16,7 +16,7 @@
 .heading { margin: 0; color: #fff; font-size: 40px; line-height: 1.04; font-weight: 950; text-shadow: 0 18px 32px rgba(0,0,0,.28); }
 .intro { max-width: 700px; margin: 0; color: #d8ecff; font-size: 17px; line-height: 1.45; font-weight: 700; }
 .supporting { max-width: 700px; margin: 0; color: #b7c8db; font-size: 13.5px; line-height: 1.68; }
-.snapshot { border: 1px solid rgba(125,211,252,.12); border-radius: 8px; overflow: hidden; background: #071b2e; }
+.snapshot { background: transparent; }
 .snapshotRow { position: relative; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
 .snapshotRow + .snapshotRow::before { content: ""; position: absolute; z-index: 1; top: 0; left: 2%; right: 2%; height: 1px; background: linear-gradient(90deg,transparent,rgba(89,205,243,.3) 50%,transparent); box-shadow: 0 0 8px rgba(56,189,248,.16); pointer-events: none; }
 .snapshotItem { position: relative; display: grid; grid-template-columns: 13px minmax(0,1fr); grid-template-rows: 12px auto; align-content: start; column-gap: 5px; row-gap: 4px; min-width: 0; min-height: 64px; box-sizing: border-box; padding: 7px 10px; overflow: hidden; }
