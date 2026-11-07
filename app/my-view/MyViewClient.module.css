@@ -19,11 +19,12 @@
 .snapshot { border: 1px solid rgba(125,211,252,.2); border-radius: 8px; overflow: hidden; background: #071b2e; }
 .snapshotRow { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
 .snapshotRow + .snapshotRow { border-top: 1px solid rgba(125,211,252,.15); }
-.snapshotItem { display: grid; grid-template-columns: 18px max-content minmax(0,1fr); align-items: center; column-gap: 8px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px; overflow: hidden; }
+.snapshotItem { display: grid; grid-template-columns: 13px minmax(0,1fr); grid-template-rows: 12px auto; align-content: start; column-gap: 5px; row-gap: 4px; min-width: 0; min-height: 64px; box-sizing: border-box; padding: 8px 11px; overflow: hidden; }
 .snapshotItem + .snapshotItem { border-left: 1px solid rgba(125,211,252,.15); }
-.snapshotIcon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; }
-.snapshotLabel { color: #b3c7d9; font-size: 10.5px; line-height: 1.2; font-weight: 650; white-space: nowrap; }
-.snapshotValue { min-width: 0; color: #f2f8ff; font-size: 12.5px; line-height: 1.2; font-weight: 750; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snapshotIcon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; }
+.snapshotIcon svg { width: 13px; height: 13px; }
+.snapshotLabel { min-width: 0; color: #8fbfff; font-size: 9px; line-height: 1.1; font-weight: 900; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snapshotValue { grid-column: 1 / -1; min-width: 0; color: #fff; font-size: 16px; line-height: 1.12; font-weight: 800; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .section { border-top: 1px solid rgba(147,197,253,.22); scroll-margin-top: 120px; }
 .sectionHead { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; background: transparent; border: 0; color: #e8f2ff; text-align: left; cursor: pointer; }
 .sectionName { font-size: 17px; font-weight: 800; }
@@ -54,8 +55,6 @@
   .hero { padding: 20px 20px 18px; background-image: linear-gradient(90deg,rgba(3,11,22,.98),rgba(3,11,22,.83)),linear-gradient(0deg,rgba(4,16,29,.55),rgba(4,16,29,.12)),url('/my-view-conference-hero.jpg'); }
   .heading { font-size: 31px; }
   .intro { font-size: 15px; }
-  .snapshotItem { min-height: 42px; grid-template-columns: 16px max-content minmax(0,1fr); column-gap: 4px; padding: 6px; }
-  .snapshotIcon { width: 16px; height: 16px; }
-  .snapshotLabel { font-size: 10px; }
-  .snapshotValue { font-size: 12px; }
+  .snapshotItem { min-height: 60px; padding: 7px 8px; }
+  .snapshotValue { font-size: 14px; }
 }
