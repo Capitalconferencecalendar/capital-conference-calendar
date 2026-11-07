@@ -46,9 +46,12 @@
   .snapshotItem:nth-child(n+3) { border-top: 1px solid rgba(125,211,252,.15); }
 }
 @media (max-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; box-sizing: border-box; padding-top: 40px; }
-  .layout :global(.ccc-scroll-rail-left), .layout :global(.ccc-scroll-rail-right) { height: auto !important; max-height: none !important; overflow: visible !important; }
-  .workspace { height: auto; max-height: none; overflow: visible; padding: 0 16px 24px; }
+  .layout { display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding-top: 40px; }
+  .layout :global(.ccc-scroll-rail-left), .layout :global(.ccc-scroll-rail-right) { flex: none; width: 100% !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+  .layout :global(.ccc-scroll-rail-left) { order: 2; }
+  .layout :global(.ccc-scroll-rail-right) { order: 3; }
+  .layout :global(.ccc-scroll-rail-left) > div, .layout :global(.ccc-scroll-rail-right) > div, .layout :global(.ccc-scroll-rail-right) > div > div { height: auto !important; max-height: none !important; overflow: visible !important; }
+  .workspace { order: 1; flex: none; height: auto; max-height: none; overflow: visible; padding: 0 16px 24px; }
 }
 
 @media (max-width: 680px) {
