@@ -1,6 +1,7 @@
 import "server-only";
 import type { MarketViewIntelligence } from "./marketViewIntelligence";
 import type { InternalMarketIntelligence } from "./internalMarketIntelligence";
+import { eventIntelligenceRead } from "./internalMarketIntelligence";
 
 export type DiscoveryEvent = {
   id: string;
@@ -25,6 +26,7 @@ export type DiscoveryEvent = {
   targetAudience?: string;
   companyParticipants?: string;
   eventFeatures?: string;
+  cccInsight?: string;
   accessModel?: string;
   marketCap?: string;
   audience: string;
@@ -1300,7 +1302,7 @@ function filterEvents(events: InternalDiscoveryEvent[], query: DiscoveryQuery) {
   });
 }
 
-function toPublicEvent(event: InternalDiscoveryEvent): DiscoveryEvent {
+function toPublicEvent(event: InternalDiscoveryEvent, includeScheduleInsight = false): DiscoveryEvent {
   const {
     classificationEvidence,
     eventIntelligenceProfile,
@@ -1312,7 +1314,9 @@ function toPublicEvent(event: InternalDiscoveryEvent): DiscoveryEvent {
     ...publicEvent
   } = event;
   void [classificationEvidence, eventIntelligenceProfile, organizerPositioningSummary, promotionalClaims, notes, createdAt, lastModifiedAt];
-  return publicEvent;
+  return includeScheduleInsight
+    ? { ...publicEvent, cccInsight: eventIntelligenceRead(event) || undefined }
+    : publicEvent;
 }
 
 async function buildMarketViewIntelligenceWithInternal(events: InternalDiscoveryEvent[]): Promise<MarketViewIntelligenceWithInternal> {
@@ -1334,6 +1338,7 @@ export async function getDiscoveryPage(
     includeMarketViewIntelligence?: boolean;
     includeAllMarketAnalytics?: boolean;
     includeAllMarketViewIntelligence?: boolean;
+    includeScheduleInsight?: boolean;
   } = {}
 ): Promise<DiscoveryPage> {
   const approvedEvents = await fetchApprovedEvents();
@@ -1349,7 +1354,7 @@ export async function getDiscoveryPage(
   const nextIndex = start + limit;
   const page: Omit<DiscoveryPage, "marketAnalytics" | "allMarketAnalytics" | "marketViewIntelligence" | "allMarketViewIntelligence"> &
     Partial<Pick<DiscoveryPage, "marketAnalytics" | "allMarketAnalytics" | "marketViewIntelligence" | "allMarketViewIntelligence">> = {
-    events: filtered.slice(start, nextIndex).map(toPublicEvent),
+    events: filtered.slice(start, nextIndex).map((event) => toPublicEvent(event, options.includeScheduleInsight)),
     total: filtered.length,
     nextCursor: nextIndex < filtered.length ? encodeCursor(nextIndex) : null,
     filterOptions: buildFilterOptions(approvedEvents),

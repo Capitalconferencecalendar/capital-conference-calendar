@@ -1,0 +1,44 @@
+export type DatedScheduleEvent = { id: string; title: string; startDate: string; endDate: string };
+
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function dateRange(event: DatedScheduleEvent) {
+  if (!validDate(event.startDate)) return null;
+  const end = validDate(event.endDate) && event.endDate >= event.startDate ? event.endDate : event.startDate;
+  return { start: event.startDate, end };
+}
+
+export function overlappingScheduleEvents<T extends DatedScheduleEvent>(event: T, scheduled: T[]): T[] {
+  const current = dateRange(event);
+  if (!current) return [];
+  return scheduled.filter((other) => {
+    if (other.id === event.id) return false;
+    const range = dateRange(other);
+    return Boolean(range && current.start <= range.end && range.start <= current.end);
+  });
+}
+
+export function groupScheduleRows<T extends { id: string; event?: DatedScheduleEvent }>(rows: T[]) {
+  const groups = new Map<string, { key: string; label: string; rows: T[] }>();
+  const sorted = [...rows].sort((a, b) =>
+    (validDate(a.event?.startDate || "") ? a.event!.startDate : "9999-12-31")
+      .localeCompare(validDate(b.event?.startDate || "") ? b.event!.startDate : "9999-12-31") ||
+    (a.event?.title || a.id).localeCompare(b.event?.title || b.id)
+  );
+  for (const row of sorted) {
+    const start = row.event?.startDate || "";
+    const key = validDate(start) ? start.slice(0, 7) : "undated";
+    if (!groups.has(key)) {
+      const label = key === "undated" ? "Date unavailable" : new Intl.DateTimeFormat("en-US", {
+        month: "long", year: "numeric", timeZone: "UTC",
+      }).format(new Date(`${start}T00:00:00Z`));
+      groups.set(key, { key, label, rows: [] });
+    }
+    groups.get(key)!.rows.push(row);
+  }
+  return [...groups.values()];
+}

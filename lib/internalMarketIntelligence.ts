@@ -50,6 +50,12 @@ function readSignals(event: InternalMarketEvent) {
   return signals;
 }
 
+export function eventIntelligenceRead(event: InternalMarketEvent): string | null {
+  if (!event.eventIntelligenceProfile) return null;
+  const signals = readSignals({ ...event, classificationEvidence: undefined, organizerPositioningSummary: undefined, notes: undefined });
+  return signals.length ? `Available event context points to ${signals.slice(0, 2).join(" and ")}.` : null;
+}
+
 function toDate(value: string | undefined) {
   if (!value) return null;
   const date = new Date(value);

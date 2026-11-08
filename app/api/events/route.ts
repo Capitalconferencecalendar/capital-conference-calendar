@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
       includeMarketViewIntelligence,
       includeAllMarketAnalytics: false,
       includeAllMarketViewIntelligence: false,
+      includeScheduleInsight: query.eventIdsOnly && params.get("scheduleInsight") === "1",
     }), {
       headers: { "Cache-Control": "no-store, max-age=0" },
     });
