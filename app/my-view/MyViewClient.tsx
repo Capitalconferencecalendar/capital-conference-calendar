@@ -35,18 +35,19 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
   { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
 ];
 
-function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel, focusSection = "participation" }: {
+function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel, visibleSection = "all" }: {
   value: ScheduleParticipation; onChange: (value: ScheduleParticipation) => void;
-  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string; focusSection?: EditorSection;
+  onSave: () => void; onCancel: () => void; saving: boolean; submitLabel: string; visibleSection?: EditorSection | "all";
 }) {
   const participationFocus = useRef<HTMLButtonElement>(null);
   const audienceFocus = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    (focusSection === "audience" ? audienceFocus : participationFocus).current?.focus();
-  }, [focusSection]);
+    (visibleSection === "audience" ? audienceFocus : participationFocus).current?.focus();
+  }, [visibleSection]);
 
   return <div className={`${styles.participationEditor} ${styles.compactEditor}`}>
+    {visibleSection !== "audience" ? <>
     <div className={styles.compactField} role="group" aria-label="Who's attending">
       <div className={styles.compactLegend}>Who&apos;s attending</div>
       <div className={styles.participationChoices}>
@@ -62,7 +63,8 @@ function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submit
         <button type="button" className={`${styles.choiceChip} ${styles.choiceMeetings} ${value.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={value.isTakingMeetings} onClick={() => onChange({ ...value, isTakingMeetings: !value.isTakingMeetings })}>Taking meetings</button>
       </div>
     </div>
-    <div className={`${styles.compactField} ${styles.meetingField}`} role="group" aria-label="Looking to meet">
+    </> : null}
+    {visibleSection !== "participation" ? <div className={`${styles.compactField} ${styles.meetingField}`} role="group" aria-label="Looking to meet">
       <div className={styles.compactLegend}>Looking to meet</div>
       <div className={styles.participationChoices}>
         {meetingAudiences.map(({ value: audience, label }, index) => <button key={audience} ref={index === 0 ? audienceFocus : undefined} type="button"
@@ -71,7 +73,7 @@ function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submit
           onClick={() => onChange({ ...value, targetAudiences: value.targetAudiences.includes(audience)
             ? value.targetAudiences.filter((item) => item !== audience) : [...value.targetAudiences, audience] })}>{label}</button>)}
       </div>
-    </div>
+    </div> : null}
     <div className={styles.editorActions}>
       <button type="button" onClick={onCancel} disabled={saving}>Cancel</button>
       <button type="button" onClick={onSave} disabled={saving}>{saving ? "Saving..." : submitLabel}</button>
@@ -324,10 +326,7 @@ export default function MyViewClient() {
 
   const beginScheduleEdit = (eventId: string, section: EditorSection) => {
     setTravelOpenId(null);
-    if (editingScheduleId === eventId) {
-      setScheduleEditorSection(section);
-      return;
-    }
+    if (editingScheduleId === eventId && scheduleEditorSection === section) return;
     const entry = scheduleEntriesById.get(eventId);
     setParticipationDraft(entry ? { attendanceScope: entry.attendanceScope, isSponsoring: entry.isSponsoring, isPresenting: entry.isPresenting, isTakingMeetings: entry.isTakingMeetings, targetAudiences: [...entry.targetAudiences] } : blankParticipation);
     setParticipationError("");
@@ -517,6 +516,7 @@ export default function MyViewClient() {
                 const date = compactDate(event?.startDate || "");
                 const overlaps = overlapsById.get(id) || [];
                 const signals = event ? marketSignals(event) : [];
+                const hasDetails = Boolean(entry?.attendanceScope || entry?.isSponsoring || entry?.isPresenting || entry?.isTakingMeetings || entry?.targetAudiences.length);
                 return <div className={styles.scheduleItem} key={id}>
                   <div className={styles.scheduleSummary}>
                     <div className={styles.dateBlock} aria-label={event?.startDate ? dateLabel(event.startDate) : "Date unavailable"}>
@@ -538,7 +538,7 @@ export default function MyViewClient() {
                         {overlaps.length ? <span>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</span> : null}
                       </div> : null}
                     </div>
-                    <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={`schedule-detail-${id}`} aria-label={`${expanded ? "Collapse" : "Expand"} ${event?.title || "scheduled event"}`} onClick={() => {
+                    <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={`schedule-detail-${id}`} aria-label={`${expanded ? "Hide details for" : hasDetails ? "Edit details for" : "Add details for"} ${event?.title || "scheduled event"}`} onClick={() => {
                       if (expanded) {
                         if (editingScheduleId === id) setEditingScheduleId(null);
                         if (travelOpenId === id) setTravelOpenId(null);
@@ -548,19 +548,22 @@ export default function MyViewClient() {
                         if (next.has(id)) next.delete(id); else next.add(id);
                         return next;
                       });
-                    }}><span aria-hidden="true">{expanded ? "▾" : "▸"}</span></button>
+                    }}><span>{expanded ? "Hide details" : hasDetails ? "Edit details" : "+ Add details"}</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "▸"}</span></button>
                   </div>
                   {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
-                    <div className={styles.expandedActions}>
-                      <div className={styles.scheduleTools} aria-label={`Manage ${event?.title || "scheduled event"}`}>
+                    <div className={styles.planSection}>
+                      <div className={styles.planEyebrow}>Your Plan</div>
+                      <div className={styles.expandedActions}>
+                        <div className={styles.scheduleTools} aria-label={`Manage ${event?.title || "scheduled event"}`}>
                         <button className={styles.scheduleTool} type="button" aria-expanded={editingScheduleId === id && scheduleEditorSection === "participation"} onClick={() => beginScheduleEdit(id, "participation")}><span aria-hidden="true">✎</span> Participation</button>
                         <button className={styles.scheduleTool} type="button" aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} onClick={() => beginScheduleEdit(id, "audience")}><span aria-hidden="true">✎</span> Target Audience</button>
                         <button className={styles.scheduleTool} type="button" aria-expanded={travelOpenId === id} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span aria-hidden="true">✎</span> Travel</button>
+                        </div>
+                        {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open Event →</Link> : null}
                       </div>
-                      {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open Event →</Link> : null}
+                      {editingScheduleId === id ? <ParticipationEditor value={participationDraft} visibleSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
+                      {travelOpenId === id ? <div className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
                     </div>
-                    {editingScheduleId === id ? <ParticipationEditor value={participationDraft} focusSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
-                    {travelOpenId === id ? <div className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceEyebrow}>Event Intelligence</div>
                       <div className={styles.intelligenceColumns}>
