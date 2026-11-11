@@ -519,7 +519,7 @@ export default function MyViewClient() {
                   entry?.attendanceScope === "self" ? { label: "I'm attending", className: styles.planSelf } : entry?.attendanceScope === "team" ? { label: "Team attending", className: styles.planTeam } : null,
                   entry?.isSponsoring ? { label: "Sponsoring", className: styles.planSponsoring } : null,
                   entry?.isPresenting ? { label: "Presenting", className: styles.planPresenting } : null,
-                  entry?.isTakingMeetings ? { label: "Meetings", className: styles.planMeetings } : null,
+                  entry?.isTakingMeetings ? { label: "Taking meetings", className: styles.planMeetings } : null,
                 ].filter((value): value is { label: string; className: string } => value !== null);
                 const audiences = meetingAudiences.filter(({ value }) => entry?.targetAudiences.includes(value)).map(({ value, label }) => ({
                   label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
@@ -542,10 +542,10 @@ export default function MyViewClient() {
                     </div>
                     <div className={styles.scheduleLocation} data-label="Location">{event ? [event.city, event.state || event.country].filter(Boolean).join(", ") || "—" : "—"}</div>
                     <button className={styles.planningCell} type="button" data-label="Participation" aria-label={`Edit participation for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "participation"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "participation")}>
-                      {participation.length ? participation.map(({ label, className }) => <span className={className} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                      {participation.length ? participation.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.planningCell} type="button" data-label="Target Audience" aria-label={`Edit target audience for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "audience")}>
-                      {audiences.length ? audiences.map(({ label, className }) => <span className={className} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                      {audiences.length ? audiences.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span className={styles.addPlanning}>+ Add travel</span></button>
                     <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
@@ -554,7 +554,7 @@ export default function MyViewClient() {
                         if (next.has(id)) next.delete(id); else next.add(id);
                         return next;
                       });
-                    }}><span>Details</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "▸"}</span></button>
+                    }}><span>Details</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "›"}</span></button>
                   </div>
                   {editingScheduleId === id ? <div id={`schedule-editor-${id}`} className={styles.planningEditor}>
                     <ParticipationEditor value={participationDraft} visibleSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" />
