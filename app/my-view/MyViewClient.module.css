@@ -61,11 +61,9 @@
 .monthHeading span:last-child { color: #88a9bf; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .scheduleItem { border-top: 1px solid rgba(147,197,253,.13); }
 .monthHeading + .scheduleItem { border-top: 0; }
-.scheduleSummary { display: grid; grid-template-columns: 46px minmax(0,1fr) auto; align-items: start; gap: 12px; min-width: 0; padding: 12px 0; }
-.dateBlock { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 47px; border-left: 2px solid rgba(89,205,243,.4); color: #9bd6ed; }
-.dateBlock span { font-size: 11px; font-weight: 750; }
-.dateBlock strong { color: #f0f8ff; font-size: 21px; line-height: 1; }
+.scheduleSummary { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; min-width: 0; padding: 12px 0; }
 .scheduleIdentity { min-width: 0; }
+.scheduleDate { margin-bottom: 4px; color: #84d4ec; font-size: 13px; line-height: 1.25; font-weight: 800; white-space: nowrap; }
 .scheduleIdentity .rowTitle { font-size: 19px; line-height: 1.25; font-weight: 800; }
 .scheduleIdentity .rowMeta { margin-top: 5px; font-size: 13.5px; line-height: 1.35; }
 .expandRow { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; border: 0; border-radius: 2px; padding: 4px 2px; background: transparent; color: #91c8dc; font: inherit; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -73,7 +71,7 @@
 .expandChevron { font-size: 14px; line-height: 1; }
 .detailedMeta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; color: #91b6ca; font-size: 12px; line-height: 1.35; }
 .detailedMeta span { color: #80d2de; }
-.scheduleExpanded { display: grid; gap: 18px; min-width: 0; margin: 0 0 12px 58px; padding: 12px 14px 14px; background: rgba(13,38,55,.28); }
+.scheduleExpanded { display: grid; gap: 18px; min-width: 0; margin: 0 0 12px; padding: 12px 14px 14px; background: rgba(13,38,55,.28); }
 .planSection { display: grid; gap: 10px; min-width: 0; }
 .planEyebrow { color: #9ee2d8; font-size: 13px; font-weight: 750; }
 .expandedActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; }
@@ -155,10 +153,10 @@
   .compactEditor { grid-template-columns: minmax(0,1fr); }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
-  .scheduleSummary { grid-template-columns: 40px minmax(0,1fr); }
+  .scheduleSummary { grid-template-columns: minmax(0,1fr); }
   .scheduleIdentity .rowTitle { font-size: 17px; }
   .scheduleIdentity .rowMeta { font-size: 12.5px; }
-  .expandRow { grid-column: 2; justify-self: end; }
+  .expandRow { justify-self: end; }
 }
 @media (max-width: 1280px) {
   .snapshotRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -175,7 +173,7 @@
 }
 
 @media (max-width: 680px) {
-  .scheduleSummary { grid-template-columns: 40px minmax(0,1fr) auto; gap: 7px; }
+  .scheduleSummary { grid-template-columns: minmax(0,1fr) auto; gap: 7px; }
   .scheduleIdentity .rowTitle { font-size: 16px; }
   .scheduleIdentity .rowMeta { font-size: 12px; }
   .scheduleSection .participationTags span { font-size: 9.5px; }
@@ -183,8 +181,7 @@
   .monthHeading { font-size: 12px; }
   .intelligenceColumns { gap: 16px; }
   .expandRow { padding: 4px 2px; font-size: 10px; }
-  .dateBlock { min-height: 42px; }
-  .scheduleExpanded { margin-left: 0; }
+  .scheduleDate { font-size: 11px; white-space: normal; }
   .hero { padding: 20px 20px 18px; background-image: linear-gradient(90deg,rgba(3,11,22,.98),rgba(3,11,22,.83)),linear-gradient(0deg,rgba(4,16,29,.55),rgba(4,16,29,.12)),url('/my-view-conference-hero.jpg'); }
   .heading { font-size: 31px; }
   .intro { font-size: 15px; }

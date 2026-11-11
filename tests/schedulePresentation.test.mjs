@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupScheduleRows, overlappingScheduleEvents } from "../lib/schedulePresentation.ts";
+import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../lib/schedulePresentation.ts";
 import { eventIntelligenceRead } from "../lib/internalMarketIntelligence.ts";
 
 const event = (id, startDate, endDate = startDate) => ({ id, title: id, startDate, endDate });
+
+test("schedule date labels include UTC weekdays and compact ranges", () => {
+  assert.equal(scheduleDateLabel("2026-11-09", "2026-11-09"), "MON · NOV 09");
+  assert.equal(scheduleDateLabel("2026-11-09", "2026-11-11"), "MON–WED · NOV 09–11");
+  assert.equal(scheduleDateLabel("2026-11-30", "2026-12-01"), "MON–TUE · NOV 30–DEC 01");
+  assert.equal(scheduleDateLabel("2026-03-07", "2026-03-09"), "SAT–MON · MAR 07–09");
+  assert.equal(scheduleDateLabel("2026-11-09", ""), "MON · NOV 09");
+  assert.equal(scheduleDateLabel("2026-02-30", ""), "Date unavailable");
+});
 
 test("overlaps include same day and an inclusive end boundary", () => {
   const base = event("base", "2026-11-08", "2026-11-10");

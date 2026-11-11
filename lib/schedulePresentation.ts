@@ -12,6 +12,22 @@ function dateRange(event: DatedScheduleEvent) {
   return { start: event.startDate, end };
 }
 
+export function scheduleDateLabel(startDate: string, endDate: string) {
+  if (!validDate(startDate)) return "Date unavailable";
+  const end = validDate(endDate) && endDate >= startDate ? endDate : startDate;
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const finish = new Date(`${end}T00:00:00Z`);
+  const weekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const day = (date: Date) => String(date.getUTCDate()).padStart(2, "0");
+  const startLabel = `${months[start.getUTCMonth()]} ${day(start)}`;
+  if (end === startDate) return `${weekdays[start.getUTCDay()]} · ${startLabel}`;
+  const weekdayRange = `${weekdays[start.getUTCDay()]}–${weekdays[finish.getUTCDay()]}`;
+  const endLabel = start.getUTCMonth() === finish.getUTCMonth() && start.getUTCFullYear() === finish.getUTCFullYear()
+    ? day(finish) : `${months[finish.getUTCMonth()]} ${day(finish)}`;
+  return `${weekdayRange} · ${startLabel}–${endLabel}`;
+}
+
 export function overlappingScheduleEvents<T extends DatedScheduleEvent>(event: T, scheduled: T[]): T[] {
   const current = dateRange(event);
   if (!current) return [];

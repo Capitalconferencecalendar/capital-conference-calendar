@@ -10,7 +10,7 @@ import { useEventSchedule, type ScheduleParticipation, type ScheduleTargetAudien
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
-import { groupScheduleRows, overlappingScheduleEvents } from "../../lib/schedulePresentation";
+import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
@@ -110,14 +110,6 @@ function dateLabel(value: string) {
   if (!value) return "Date not listed";
   const date = new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-}
-
-function compactDate(value: string) {
-  if (!value) return { month: "TBD", day: "--" };
-  const date = new Date(`${value}T12:00:00Z`);
-  return Number.isNaN(date.getTime())
-    ? { month: "TBD", day: "--" }
-    : { month: date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase(), day: date.toLocaleDateString("en-US", { day: "2-digit", timeZone: "UTC" }) };
 }
 
 function marketSignals(event: DiscoveryEvent) {
@@ -516,16 +508,13 @@ export default function MyViewClient() {
               {group.rows.map(({ id, event }) => {
                 const entry = scheduleEntriesById.get(id);
                 const expanded = expandedScheduleIds.has(id);
-                const date = compactDate(event?.startDate || "");
                 const overlaps = overlapsById.get(id) || [];
                 const signals = event ? marketSignals(event) : [];
                 const hasDetails = Boolean(entry?.attendanceScope || entry?.isSponsoring || entry?.isPresenting || entry?.isTakingMeetings || entry?.targetAudiences.length);
                 return <div className={styles.scheduleItem} key={id}>
                   <div className={styles.scheduleSummary}>
-                    <div className={styles.dateBlock} aria-label={event?.startDate ? dateLabel(event.startDate) : "Date unavailable"}>
-                      <span>{date.month}</span><strong>{date.day}</strong>
-                    </div>
                     <div className={styles.scheduleIdentity}>
+                      <div className={styles.scheduleDate}>{scheduleDateLabel(event?.startDate || "", event?.endDate || "")}</div>
                       <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
                       <div className={styles.rowMeta}>{event ? [[event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer, event.conferenceType || event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
                       {(entry?.attendanceScope || entry?.isSponsoring || entry?.isPresenting || entry?.isTakingMeetings) ? <div className={styles.participationTags}>
