@@ -498,9 +498,12 @@ export default function MyViewClient() {
             </div>
           </div> : null}
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
-            {scheduleFilters.map((filter) => <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
-              {filter.label} <span>{entries.filter(filter.matches).length}</span>
-            </button>)}
+            {scheduleFilters.map((filter) => {
+              const count = entries.filter(filter.matches).length;
+              return <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
+                {filter.label} <span className={count ? undefined : styles.zeroCount}>{count}</span>
+              </button>;
+            })}
           </div> : null}
           {scheduleStatus === "loading" ? <div className={styles.state}>Loading your schedule...</div> :
             scheduleStatus === "error" ? <div className={styles.state}>{scheduleError}<button className={styles.retry} type="button" onClick={() => void refreshSchedule()}>Retry</button></div> :
@@ -567,11 +570,11 @@ export default function MyViewClient() {
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceEyebrow}>Event Intelligence</div>
                       <div className={styles.intelligenceColumns}>
-                        {event.cccInsight ? <div><h3>CCC Insight</h3><p>{event.cccInsight}</p></div> : null}
-                        <div><h3>Market Signals</h3>{signals.length ? <div className={styles.signalTags}>{signals.map((signal) => <span key={signal}>{signal}</span>)}</div> : <p>No classified signals available.</p>}</div>
-                        <div><h3>Schedule Context</h3><p>{overlaps.length ? `${overlaps.length} overlapping scheduled ${overlaps.length === 1 ? "event" : "events"}.` : "No overlapping scheduled events."}</p>
-                          {overlaps.length ? <details className={styles.overlapDetails}><summary>Overlapping Events</summary><ul>{overlaps.map((other) => <li key={other.id}>{other.title} · {dateLabel(other.startDate)}</li>)}</ul></details> : null}
-                        </div>
+                        {event.cccInsight ? <div className={styles.intelligenceInsight}><h3>CCC Insight</h3><p>{event.cccInsight}</p></div> : null}
+                        <div className={styles.intelligenceSignals}><h3>Market Signals</h3>{signals.length ? <div className={styles.signalTags}>{signals.map((signal) => <span key={signal}>{signal}</span>)}</div> : <p>No classified signals available.</p>}</div>
+                        {overlaps.length ? <div className={styles.intelligenceContext}><h3>Schedule Context</h3><p>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</p>
+                          <details className={styles.overlapDetails}><summary>View overlapping events</summary><ul>{overlaps.map((other) => <li key={other.id}>{other.title} · {dateLabel(other.startDate)}</li>)}</ul></details>
+                        </div> : null}
                       </div>
                     </div> : null}
                   </div> : null}
