@@ -486,7 +486,7 @@ export default function MyViewClient() {
             </div>
             <div className={styles.expandUtilities}>
               <button type="button" onClick={() => setExpandedScheduleIds(new Set(filteredScheduleRows.map(({ id }) => id)))}>Expand All</button>
-              <button type="button" onClick={() => { setExpandedScheduleIds(new Set()); setEditingScheduleId(null); setTravelOpenId(null); }}>Collapse All</button>
+              <button type="button" onClick={() => setExpandedScheduleIds(new Set())}>Collapse All</button>
             </div>
           </div> : null}
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
@@ -505,67 +505,68 @@ export default function MyViewClient() {
             scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
             scheduleStatus === "ready" ? scheduleMonthGroups.map((group) => <div className={styles.scheduleMonth} key={group.key}>
               <div className={styles.monthHeading}><span>{group.label}</span><span>{group.rows.length} {group.rows.length === 1 ? "event" : "events"}</span></div>
+              <div className={styles.scheduleColumnHead} aria-hidden="true">
+                <span>Date</span><span>Event</span><span>Location</span><span>Participation</span><span>Target Audience</span><span>Travel</span><span>Details</span>
+              </div>
               {group.rows.map(({ id, event }) => {
                 const entry = scheduleEntriesById.get(id);
                 const expanded = expandedScheduleIds.has(id);
                 const overlaps = overlapsById.get(id) || [];
                 const signals = event ? marketSignals(event) : [];
-                const hasDetails = Boolean(entry?.attendanceScope || entry?.isSponsoring || entry?.isPresenting || entry?.isTakingMeetings || entry?.targetAudiences.length);
+                const dateParts = scheduleDateLabel(event?.startDate || "", event?.endDate || "").split(" · ");
+                const participation = [
+                  entry?.attendanceScope === "self" ? "I'm attending" : entry?.attendanceScope === "team" ? "Team attending" : "",
+                  entry?.isSponsoring ? "Sponsoring" : "", entry?.isPresenting ? "Presenting" : "", entry?.isTakingMeetings ? "Meetings" : "",
+                ].filter(Boolean);
+                const audiences = meetingAudiences.filter(({ value }) => entry?.targetAudiences.includes(value)).map(({ value, label }) => value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label);
+                const character = event ? [...new Set([event.conferenceType, event.eventFeatures, event.industry]
+                  .flatMap((value) => (value || "").split(",").map((item) => item.trim()).filter(Boolean)))].slice(0, 5) : [];
                 return <div className={styles.scheduleItem} key={id}>
                   <div className={styles.scheduleSummary}>
+                    <div className={styles.scheduleDateCell}>
+                      <span>{dateParts[0]}</span>{dateParts[1] ? <strong>{dateParts[1]}</strong> : null}
+                    </div>
                     <div className={styles.scheduleIdentity}>
-                      <div className={styles.scheduleDate}>{scheduleDateLabel(event?.startDate || "", event?.endDate || "")}</div>
                       <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
-                      <div className={styles.rowMeta}>{event ? [[event.city, event.state || event.country].filter(Boolean).join(", "), event.organizer, event.conferenceType || event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
-                      {(entry?.attendanceScope || entry?.isSponsoring || entry?.isPresenting || entry?.isTakingMeetings) ? <div className={styles.participationTags}>
-                        {entry?.attendanceScope === "self" ? <span className={styles.tagSelf}>I&apos;m attending</span> : null}
-                        {entry?.attendanceScope === "team" ? <span className={styles.tagTeam}>Team attending</span> : null}
-                        {entry?.isSponsoring ? <span className={styles.tagSponsoring}>Sponsoring</span> : null}
-                        {entry?.isPresenting ? <span className={styles.tagPresenting}>Presenting</span> : null}
-                        {entry?.isTakingMeetings ? <span className={styles.tagMeetings}>Taking meetings</span> : null}
-                      </div> : null}
-                      {entry?.targetAudiences.length ? <div className={styles.lookingFor}><span>Looking for</span> {meetingAudiences.filter(({ value }) => entry.targetAudiences.includes(value)).map(({ label }) => label).join(" · ")}</div> : null}
+                      <div className={styles.rowMeta}>{event ? [event.organizer, event.conferenceType || event.eventFeatures || event.industry].filter(Boolean).join(" · ") : "This saved event is not in the current approved event index. It remains in your schedule."}</div>
                       {scheduleDisplay === "detailed" && event ? <div className={styles.detailedMeta}>
-                        {[event.endDate && event.endDate !== event.startDate ? `Through ${dateLabel(event.endDate)}` : "", event.venue, event.format].filter(Boolean).join(" · ")}
+                        {[event.venue, event.format].filter(Boolean).join(" · ")}
                         {overlaps.length ? <span>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</span> : null}
                       </div> : null}
                     </div>
-                    <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={`schedule-detail-${id}`} aria-label={`${expanded ? "Hide details for" : hasDetails ? "Edit details for" : "Add details for"} ${event?.title || "scheduled event"}`} onClick={() => {
-                      if (expanded) {
-                        if (editingScheduleId === id) setEditingScheduleId(null);
-                        if (travelOpenId === id) setTravelOpenId(null);
-                      }
+                    <div className={styles.scheduleLocation} data-label="Location">{event ? [event.city, event.state || event.country].filter(Boolean).join(", ") || "—" : "—"}</div>
+                    <button className={styles.planningCell} type="button" data-label="Participation" aria-label={`Edit participation for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "participation"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "participation")}>
+                      {participation.length ? participation.map((value) => <span key={value}>{value}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                    </button>
+                    <button className={styles.planningCell} type="button" data-label="Target Audience" aria-label={`Edit target audience for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "audience")}>
+                      {audiences.length ? audiences.map((value) => <span key={value}>{value}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                    </button>
+                    <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span className={styles.addPlanning}>+ Add travel</span></button>
+                    <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
                       setExpandedScheduleIds((previous) => {
                         const next = new Set(previous);
                         if (next.has(id)) next.delete(id); else next.add(id);
                         return next;
                       });
-                    }}><span>{expanded ? "Hide details" : hasDetails ? "Edit details" : "+ Add details"}</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "▸"}</span></button>
+                    }}><span>Details</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "▸"}</span></button>
                   </div>
+                  {editingScheduleId === id ? <div id={`schedule-editor-${id}`} className={styles.planningEditor}>
+                    <ParticipationEditor value={participationDraft} visibleSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" />
+                  </div> : null}
+                  {travelOpenId === id ? <div id={`schedule-travel-${id}`} className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
                   {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
-                    <div className={styles.planSection}>
-                      <div className={styles.planEyebrow}>Your Plan</div>
-                      <div className={styles.expandedActions}>
-                        <div className={styles.scheduleTools} aria-label={`Manage ${event?.title || "scheduled event"}`}>
-                        <button className={styles.scheduleTool} type="button" aria-expanded={editingScheduleId === id && scheduleEditorSection === "participation"} onClick={() => beginScheduleEdit(id, "participation")}><span aria-hidden="true">✎</span> Participation</button>
-                        <button className={styles.scheduleTool} type="button" aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} onClick={() => beginScheduleEdit(id, "audience")}><span aria-hidden="true">✎</span> Target Audience</button>
-                        <button className={styles.scheduleTool} type="button" aria-expanded={travelOpenId === id} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span aria-hidden="true">✎</span> Travel</button>
-                        </div>
-                        {event ? <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open Event →</Link> : null}
-                      </div>
-                      {editingScheduleId === id ? <ParticipationEditor value={participationDraft} visibleSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" /> : null}
-                      {travelOpenId === id ? <div className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
-                    </div>
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceEyebrow}>Event Intelligence</div>
                       <div className={styles.intelligenceColumns}>
                         {event.cccInsight ? <div className={styles.intelligenceInsight}><h3>CCC Insight</h3><p>{event.cccInsight}</p></div> : null}
                         <div className={styles.intelligenceSignals}><h3>Market Signals</h3>{signals.length ? <div className={styles.signalTags}>{signals.map((signal) => <span key={signal}>{signal}</span>)}</div> : <p>No classified signals available.</p>}</div>
                         {overlaps.length ? <div className={styles.intelligenceContext}><h3>Schedule Context</h3><p>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</p>
-                          <details className={styles.overlapDetails}><summary>View overlapping events</summary><ul>{overlaps.map((other) => <li key={other.id}>{other.title} · {dateLabel(other.startDate)}</li>)}</ul></details>
+                          <details className={styles.overlapDetails}><summary>Overlapping Events</summary><ul>{overlaps.map((other) => <li key={other.id}>{other.title} · {dateLabel(other.startDate)}</li>)}</ul></details>
                         </div> : null}
+                        {character.length ? <div className={styles.intelligenceCharacter}><h3>Event Character</h3><div className={styles.signalTags}>{character.map((value) => <span key={value}>{value}</span>)}</div></div> : null}
                       </div>
-                    </div> : null}
+                      <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open Full Event Profile →</Link>
+                    </div> : <div className={styles.state}>Conference intelligence is unavailable while this event is outside the current approved index.</div>}
                   </div> : null}
                 </div>;
               })}
