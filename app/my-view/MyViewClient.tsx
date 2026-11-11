@@ -505,6 +505,7 @@ export default function MyViewClient() {
             scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
             scheduleStatus === "ready" ? scheduleMonthGroups.map((group) => <div className={styles.scheduleMonth} key={group.key}>
               <div className={styles.monthHeading}><span>{group.label}</span><span>{group.rows.length} {group.rows.length === 1 ? "event" : "events"}</span></div>
+              <div className={styles.scheduleGroupHead} aria-hidden="true"><span>Event Info</span><span>Your Plan</span></div>
               <div className={styles.scheduleColumnHead} aria-hidden="true">
                 <span>Date</span><span>Event</span><span>Location</span><span>Participation</span><span>Target Audience</span><span>Travel</span><span>Details</span>
               </div>
@@ -515,10 +516,15 @@ export default function MyViewClient() {
                 const signals = event ? marketSignals(event) : [];
                 const dateParts = scheduleDateLabel(event?.startDate || "", event?.endDate || "").split(" · ");
                 const participation = [
-                  entry?.attendanceScope === "self" ? "I'm attending" : entry?.attendanceScope === "team" ? "Team attending" : "",
-                  entry?.isSponsoring ? "Sponsoring" : "", entry?.isPresenting ? "Presenting" : "", entry?.isTakingMeetings ? "Meetings" : "",
-                ].filter(Boolean);
-                const audiences = meetingAudiences.filter(({ value }) => entry?.targetAudiences.includes(value)).map(({ value, label }) => value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label);
+                  entry?.attendanceScope === "self" ? { label: "I'm attending", className: styles.planSelf } : entry?.attendanceScope === "team" ? { label: "Team attending", className: styles.planTeam } : null,
+                  entry?.isSponsoring ? { label: "Sponsoring", className: styles.planSponsoring } : null,
+                  entry?.isPresenting ? { label: "Presenting", className: styles.planPresenting } : null,
+                  entry?.isTakingMeetings ? { label: "Meetings", className: styles.planMeetings } : null,
+                ].filter((value): value is { label: string; className: string } => value !== null);
+                const audiences = meetingAudiences.filter(({ value }) => entry?.targetAudiences.includes(value)).map(({ value, label }) => ({
+                  label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
+                  className: value === "public_companies" ? styles.audiencePublic : value === "private_companies" ? styles.audiencePrivate : value === "investors" ? styles.audienceInvestors : styles.audienceServices,
+                }));
                 const character = event ? [...new Set([event.conferenceType, event.eventFeatures, event.industry]
                   .flatMap((value) => (value || "").split(",").map((item) => item.trim()).filter(Boolean)))].slice(0, 5) : [];
                 return <div className={styles.scheduleItem} key={id}>
@@ -536,10 +542,10 @@ export default function MyViewClient() {
                     </div>
                     <div className={styles.scheduleLocation} data-label="Location">{event ? [event.city, event.state || event.country].filter(Boolean).join(", ") || "—" : "—"}</div>
                     <button className={styles.planningCell} type="button" data-label="Participation" aria-label={`Edit participation for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "participation"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "participation")}>
-                      {participation.length ? participation.map((value) => <span key={value}>{value}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                      {participation.length ? participation.map(({ label, className }) => <span className={className} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.planningCell} type="button" data-label="Target Audience" aria-label={`Edit target audience for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "audience")}>
-                      {audiences.length ? audiences.map((value) => <span key={value}>{value}</span>) : <span className={styles.addPlanning}>+ Add</span>}
+                      {audiences.length ? audiences.map(({ label, className }) => <span className={className} key={label}>{label}</span>) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span className={styles.addPlanning}>+ Add travel</span></button>
                     <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
