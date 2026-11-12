@@ -115,6 +115,7 @@ export default function ControlPanel({
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [calendarMode, setCalendarMode] = useState<"index" | "schedule">("index");
   const [personalFeedPath, setPersonalFeedPath] = useState("");
+  const [feedState, setFeedState] = useState<"loading" | "missing" | "ready" | "error" | "signedOut">("loading");
   const [feedStatus, setFeedStatus] = useState("");
   const [feedBusy, setFeedBusy] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
@@ -124,6 +125,7 @@ export default function ControlPanel({
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
         setPersonalFeedPath("");
+        setFeedState("loading");
         setFeedStatus("");
         setFeedVersion((version) => version + 1);
       }
@@ -134,16 +136,47 @@ export default function ControlPanel({
   useEffect(() => {
     if (calendarMode !== "schedule") return;
     const controller = new AbortController();
+    setFeedState("loading");
+    setFeedStatus("");
     fetch("/api/calendar/my-schedule/link", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (response.status === 401) throw new Error("Sign in to sync My Schedule.");
-        if (!response.ok) throw new Error("My Schedule calendar link is unavailable.");
-        return response.json() as Promise<{ path: string }>;
+        if (response.status === 401) return { state: "signedOut" as const };
+        if (response.status === 404) return { state: "missing" as const };
+        if (!response.ok) throw new Error("Your My Schedule calendar link could not be loaded.");
+        const { path } = await response.json() as { path: string };
+        if (!/^\/api\/calendar\/my-schedule\/[0-9a-f]{64}$/.test(path)) throw new Error("Your My Schedule calendar link could not be loaded.");
+        return { state: "ready" as const, path };
       })
-      .then(({ path }) => { if (!controller.signal.aborted) { setPersonalFeedPath(path); setFeedStatus(""); } })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setFeedStatus(error instanceof Error ? error.message : "Calendar link unavailable."); });
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setPersonalFeedPath(result.state === "ready" ? result.path : "");
+        setFeedState(result.state);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPersonalFeedPath("");
+        setFeedState("error");
+        setFeedStatus("Your My Schedule calendar link could not be loaded.");
+      });
     return () => controller.abort();
   }, [calendarMode, feedVersion]);
+
+  const createPersonalFeed = async () => {
+    setFeedBusy(true);
+    setFeedStatus("");
+    try {
+      const response = await fetch("/api/calendar/my-schedule/link", { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const { path } = await response.json() as { path: string };
+      setPersonalFeedPath(path);
+      setFeedState("ready");
+    } catch {
+      setFeedState("error");
+      setFeedStatus("Your My Schedule calendar link could not be created.");
+    } finally {
+      setFeedBusy(false);
+    }
+  };
 
   const openPersonalFeed = (platform: CalendarBrand) => {
     if (!personalFeedPath) return;
@@ -162,13 +195,13 @@ export default function ControlPanel({
     if (!window.confirm("Regenerate your My Schedule calendar link? Your previous calendar subscription will stop updating.")) return;
     setFeedBusy(true);
     try {
-      const response = await fetch("/api/calendar/my-schedule/link", { method: "POST", cache: "no-store" });
+      const response = await fetch("/api/calendar/my-schedule/link", { method: "PUT", cache: "no-store" });
       if (!response.ok) throw new Error("Could not regenerate the calendar link.");
       const { path } = await response.json() as { path: string };
       setPersonalFeedPath(path);
       setFeedStatus("Calendar link regenerated. Re-subscribe using the new link.");
     } catch {
-      setFeedStatus("Could not regenerate the calendar link.");
+      setFeedStatus("Your My Schedule calendar link could not be regenerated.");
     } finally {
       setFeedBusy(false);
     }
@@ -197,9 +230,9 @@ export default function ControlPanel({
             <div style={{ padding: "0 14px 14px" }}>
               <div role="group" aria-label="Calendar feed" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 4, marginBottom: 10 }}>
                 <button type="button" aria-pressed={calendarMode === "index"} onClick={() => setCalendarMode("index")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "index" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>Conference Index</button>
-                <button type="button" aria-pressed={calendarMode === "schedule"} onClick={() => { setPersonalFeedPath(""); setFeedStatus(""); setCalendarMode("schedule"); }} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "schedule" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>My Schedule</button>
+                <button type="button" aria-pressed={calendarMode === "schedule"} onClick={() => setCalendarMode("schedule")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "schedule" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>My Schedule</button>
               </div>
-              <div style={{ color: "#c6d7ee", fontSize: 13, marginBottom: 12, lineHeight: 1.4 }}>{calendarMode === "index" ? syncDescription : "Subscribe to the events in My Schedule. Calendar updates depend on your provider's refresh timing."}</div>
+              <div style={{ color: "#c6d7ee", fontSize: 13, marginBottom: 12, lineHeight: 1.4 }}>{calendarMode === "index" ? syncDescription : "Keep events in My Schedule synced to your calendar. Changes update automatically based on your calendar provider's refresh schedule."}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px", marginBottom: "2px" }}>
                 {calendarPlatforms.map((platform) => (
                   <button
@@ -217,7 +250,9 @@ export default function ControlPanel({
                 ))}
               </div>
               {calendarMode === "schedule" ? <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 8, alignItems: "center" }}>
-                <span role="status" style={{ color: "#9db4d3", fontSize: 10.5, lineHeight: 1.3 }}>{feedStatus || (!personalFeedPath ? "Loading calendar link..." : "Personal subscription link ready")}</span>
+                <span role="status" style={{ color: "#9db4d3", fontSize: 10.5, lineHeight: 1.3 }}>{feedStatus || (feedState === "loading" ? "Loading calendar link..." : feedState === "ready" ? "Personal subscription link ready" : feedState === "signedOut" ? "Sign in to sync My Schedule." : feedState === "error" ? "Your My Schedule calendar link could not be loaded." : "Create a link to subscribe to My Schedule.")}</span>
+                {feedState === "missing" ? <button type="button" disabled={feedBusy} onClick={() => void createPersonalFeed()} style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "right" }}>{feedBusy ? "Creating..." : "Create My Schedule Calendar Link"}</button> : null}
+                {feedState === "error" ? <button type="button" onClick={() => setFeedVersion((version) => version + 1)} style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer" }}>Retry</button> : null}
                 {personalFeedPath ? <button type="button" disabled={feedBusy} onClick={() => void regeneratePersonalFeed()} title="Invalidate the previous link and create a new one" style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "right" }}>Regenerate link</button> : null}
               </div> : null}
             </div>
