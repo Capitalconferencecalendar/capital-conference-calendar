@@ -12,7 +12,6 @@ import { useSavedViews } from "../../lib/supabase/useSavedViews";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
 import { scheduleIntelligenceGroups } from "../../lib/scheduleIntelligencePresentation";
-import { buildScheduleCalendarExport } from "../../lib/scheduleCalendarExport";
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
@@ -159,7 +158,7 @@ function Section({ id, title, count, open, onToggle, children, className }: { id
 
 export default function MyViewClient() {
   const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
-  const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, createList, addEventsToList, removeEventsFromList } = useMyLists();
+  const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, removeEventsFromList } = useMyLists();
   const { views, status: viewsStatus, error: viewsError, refreshSavedViews } = useSavedViews();
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const [listsOpen, setListsOpen] = useState(false);
@@ -177,9 +176,6 @@ export default function MyViewClient() {
   const [viewsRailOpen, setViewsRailOpen] = useState(false);
   const [railActionMessage, setRailActionMessage] = useState("");
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
-  const [selectedScheduleIds, setSelectedScheduleIds] = useState<Set<string>>(new Set());
-  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
-  const [saveListChoice, setSaveListChoice] = useState("new");
   const [scheduleDisplay, setScheduleDisplay] = useState<"compact" | "detailed">("compact");
   const [expandedScheduleIds, setExpandedScheduleIds] = useState<Set<string>>(new Set());
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
@@ -301,72 +297,6 @@ export default function MyViewClient() {
   const filteredScheduleRows = useMemo(() => orderedScheduleRows.filter(({ id }) =>
     scheduleFilters.find((filter) => filter.key === scheduleFilter)?.matches(scheduleEntriesById.get(id) || blankParticipation)
   ), [orderedScheduleRows, scheduleEntriesById, scheduleFilter]);
-
-  useEffect(() => {
-    if (scheduleStatus !== "ready") {
-      setSelectedScheduleIds(new Set());
-      setSaveMenuOpen(false);
-    }
-  }, [scheduleStatus]);
-
-  const downloadScheduleCalendar = (scope: "selected" | "filtered") => {
-    const ids = scope === "selected" ? [...selectedScheduleIds] : filteredScheduleRows.map(({ id }) => id);
-    if (!ids.length) {
-      setRailActionMessage(scope === "selected" ? "Select scheduled events first." : "No scheduled events match this filter.");
-      return;
-    }
-    const events = ids.flatMap((id) => details.get(id) ? [details.get(id)!] : []);
-    const { content, eventCount } = buildScheduleCalendarExport(events, scope === "selected" ? "Selected Schedule Events" : "Filtered My Schedule");
-    if (!eventCount) {
-      setRailActionMessage("No dated event details are available to export.");
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([content], { type: "text/calendar;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `my-schedule-${scope}.ics`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setRailActionMessage(eventCount === ids.length
-      ? `Downloaded ${eventCount} scheduled ${eventCount === 1 ? "event" : "events"} as an ICS file.`
-      : `Downloaded ${eventCount} of ${ids.length} scheduled events. Events without current dated details were omitted.`);
-  };
-
-  const shareScheduleSelection = () => {
-    const selected = [...selectedScheduleIds].flatMap((id) => details.get(id) ? [details.get(id)!] : []).slice(0, 20);
-    if (!selected.length) {
-      setRailActionMessage("No current event details are available to share.");
-      return;
-    }
-    const lines = selected.map((event) => [
-      `• ${event.title}`,
-      `  Date: ${event.startDate}${event.endDate && event.endDate !== event.startDate ? ` to ${event.endDate}` : ""}`,
-      `  Location: ${[event.city, event.state || event.country].filter(Boolean).join(", ") || "Location TBD"}`,
-      `  Event URL: ${event.website || event.sourcePage || `${window.location.origin}/discovery?eventId=${encodeURIComponent(event.id)}`}`,
-    ].join("\n")).join("\n\n");
-    window.location.href = `mailto:?subject=${encodeURIComponent("Selected scheduled conferences")}&body=${encodeURIComponent(`Selected Conferences:\n\n${lines}`)}`;
-    setRailActionMessage(selectedScheduleIds.size > 20 ? "The email draft includes the first 20 selected events." : "Email draft opened for selected events.");
-  };
-
-  const saveScheduleSelection = async () => {
-    const ids = [...selectedScheduleIds];
-    if (!ids.length) return;
-    try {
-      if (saveListChoice === "new") {
-        const name = window.prompt("List name", `Saved Conference List ${lists.length + 1}`);
-        if (name === null) return;
-        if (!await createList(name, ids)) return;
-      } else if (!await addEventsToList(saveListChoice, ids)) return;
-      setSelectedScheduleIds(new Set());
-      setSaveMenuOpen(false);
-      setSaveListChoice("new");
-      setRailActionMessage(`${ids.length} scheduled ${ids.length === 1 ? "event" : "events"} saved to My Lists.`);
-    } catch (error) {
-      setRailActionMessage(error instanceof Error ? error.message : "Could not save selected events. Try again.");
-    }
-  };
   const scheduleMonthGroups = useMemo(() => groupScheduleRows(filteredScheduleRows), [filteredScheduleRows]);
   const hydratedScheduleEvents = useMemo(() => orderedScheduleRows.flatMap(({ event }) => event ? [event] : []), [orderedScheduleRows]);
   const overlapsById = useMemo(() => new Map(hydratedScheduleEvents.map((event) =>
@@ -557,7 +487,7 @@ export default function MyViewClient() {
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
             {scheduleFilters.map((filter) => {
               const count = entries.filter(filter.matches).length;
-              return <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => { setScheduleFilter(filter.key); setSelectedScheduleIds(new Set()); setSaveMenuOpen(false); setRailActionMessage(""); }}>
+              return <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
                 {filter.label} <span className={count ? undefined : styles.zeroCount}>{count}</span>
               </button>;
             })}
@@ -590,14 +520,9 @@ export default function MyViewClient() {
                   label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
                   className: value === "public_companies" ? styles.audiencePublic : value === "private_companies" ? styles.audiencePrivate : value === "investors" ? styles.audienceInvestors : styles.audienceServices,
                 }));
-                return <div className={styles.scheduleItem} data-selected={selectedScheduleIds.has(id)} key={id}>
+                return <div className={styles.scheduleItem} key={id}>
                   <div className={styles.scheduleSummary}>
                     <div className={styles.scheduleDateCell}>
-                      <input className={styles.scheduleSelect} type="checkbox" aria-label={`Select ${event?.title || "scheduled event"}`} checked={selectedScheduleIds.has(id)} onChange={() => setSelectedScheduleIds((previous) => {
-                        const next = new Set(previous);
-                        if (next.has(id)) next.delete(id); else next.add(id);
-                        return next;
-                      })} />
                       <span>{dateParts[0]}</span>{dateParts[1] ? <strong>{dateParts[1]}</strong> : null}
                     </div>
                     <div className={styles.scheduleIdentity}>
@@ -707,28 +632,18 @@ export default function MyViewClient() {
       <ControlPanel
           description="Export, save, sync, and manage selected conferences."
           syncDescription="Sync the approved conference index. Your personal schedule is separate."
-          selectedCount={selectedScheduleIds.size}
-          quickActionsMessage={scheduleStatus === "ready" ? <>{filteredScheduleRows.length} visible in My Schedule.{railActionMessage ? <> {railActionMessage}</> : null}</> : railActionMessage || undefined}
+          selectedCount={0}
+          quickActionsMessage={railActionMessage || undefined}
           calendarPlatforms={[
             { label: "Google", brand: "google", onClick: () => openCalendarFeed("Google") },
             { label: "Apple", brand: "apple", onClick: () => openCalendarFeed("Apple") },
             { label: "Outlook", brand: "outlook", onClick: () => openCalendarFeed("Outlook") },
           ]}
           quickActions={[
-            { label: "Select all visible", kind: "select", accent: "#8fd0ff", description: "Select every scheduled event visible under the current My Schedule filter.", disabled: scheduleStatus !== "ready" || !filteredScheduleRows.length, onClick: () => { setSelectedScheduleIds(new Set(filteredScheduleRows.map(({ id }) => id))); setRailActionMessage(""); } },
-            { label: "Clear selection", kind: "clear", accent: "#9fc3ff", description: "Deselect all scheduled events.", disabled: !selectedScheduleIds.size, onClick: () => { setSelectedScheduleIds(new Set()); setSaveMenuOpen(false); setRailActionMessage(""); } },
-            { label: "Add Selected to Calendar", kind: "calendar", accent: "#8fd0ff", description: "Download a one-time ICS file for selected scheduled events.", disabled: !selectedScheduleIds.size || detailStatus !== "ready", onClick: () => downloadScheduleCalendar("selected") },
-            { label: "Add Filtered Schedule to Calendar", kind: "calendar", accent: "#68d5c3", description: "Download a one-time ICS file for all currently visible scheduled events.", disabled: !filteredScheduleRows.length || detailStatus !== "ready", onClick: () => downloadScheduleCalendar("filtered") },
-            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Open an email draft with up to 20 selected scheduled events and links.", disabled: !selectedScheduleIds.size || detailStatus !== "ready", onClick: shareScheduleSelection },
+            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: "Open an unfiltered Discovery view.", onClick: () => openDiscovery() },
+            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Select event cards in Discovery to share them.", onClick: () => setRailActionMessage("Select event cards in Discovery to share them.") },
             { label: "Save Market View", kind: "saveView", accent: "#68d5c3", description: "Open Market View to save its current filters.", onClick: () => window.location.assign("/market-view") },
-            { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Save selected scheduled events to a new or existing list.", disabled: !selectedScheduleIds.size || listsBusy || listsStatus !== "ready", onClick: () => setSaveMenuOpen((open) => !open), menu: saveMenuOpen ? <div className={styles.saveMenu}>
-              <label htmlFor="schedule-save-list">Save Events To</label>
-              <select id="schedule-save-list" value={saveListChoice} onChange={(event) => setSaveListChoice(event.target.value)}>
-                <option value="new">Create New List</option>
-                {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-              </select>
-              <button type="button" disabled={listsBusy} onClick={() => void saveScheduleSelection()}>{listsBusy ? "Saving..." : "Save"}</button>
-            </div> : undefined },
+            { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Select event cards in Discovery to save them.", onClick: () => setRailActionMessage("Select event cards in Discovery to save them to a list.") },
             { label: "Add to Schedule", kind: "schedule", accent: "#51d6c6", description: "Select event cards in Discovery to add them to your schedule.", onClick: () => setRailActionMessage("Select event cards in Discovery to add them to your schedule.") },
           ]}
           savedSections={[

@@ -61,7 +61,6 @@
 .monthHeading span:last-child { color: #91b4c8; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .scheduleItem { border-top: 1px solid rgba(147,197,253,.17); }
 .scheduleItem:hover > .scheduleSummary, .scheduleItem:focus-within > .scheduleSummary { background: rgba(56,139,178,.075); }
-.scheduleItem[data-selected="true"] > .scheduleSummary { background: rgba(56,189,248,.11); }
 .scheduleGroupHead, .scheduleColumnHead, .scheduleSummary { display: grid; grid-template-columns: minmax(84px,.7fr) minmax(150px,2.4fr) minmax(75px,.9fr) minmax(90px,1.1fr) minmax(92px,1.1fr) minmax(68px,.75fr) minmax(62px,.65fr); column-gap: 8px; min-width: 0; }
 .scheduleGroupHead { padding: 12px 0 3px; color: #8acde3; font-size: 10.5px; line-height: 1.2; font-weight: 800; text-transform: uppercase; }
 .scheduleGroupHead span:first-child { grid-column: 1 / 4; }
@@ -71,9 +70,7 @@
 .scheduleColumnHead > span:nth-child(4), .scheduleSummary > :nth-child(4) { border-left: 1px solid rgba(89,205,243,.16); margin-left: -8px; padding-left: 8px; }
 .scheduleSummary { align-items: start; padding: 13px 0; transition: background-color .15s ease; }
 .scheduleColumnHead + .scheduleItem { border-top: 0; }
-.scheduleDateCell { position: relative; display: grid; align-content: start; gap: 3px; min-width: 0; color: #75cfe9; font-size: 11.5px; line-height: 1.25; font-weight: 750; white-space: nowrap; }
-.scheduleSelect { position: absolute; top: 1px; left: -19px; width: 15px; height: 15px; margin: 0; accent-color: #52c9e3; cursor: pointer; }
-.scheduleSelect:focus-visible { outline: 2px solid #8ae2f4; outline-offset: 2px; }
+.scheduleDateCell { display: grid; align-content: start; gap: 3px; min-width: 0; color: #75cfe9; font-size: 11.5px; line-height: 1.25; font-weight: 750; white-space: nowrap; }
 .scheduleDateCell strong { color: #f0f8fc; font-size: 14px; line-height: 1.2; font-weight: 800; }
 .scheduleIdentity { min-width: 0; }
 .scheduleIdentity .rowTitle { font-size: 17px; line-height: 1.25; font-weight: 800; }
@@ -118,11 +115,6 @@
 .overlapDetails { color: #9dcfe0; font-size: 12px; }
 .overlapDetails summary { cursor: pointer; }
 .overlapDetails ul { margin: 5px 0 0; padding-left: 16px; color: #b7cde0; line-height: 1.4; }
-.saveMenu { display: grid; gap: 8px; margin-top: 6px; padding: 10px; border: 1px solid rgba(96,165,250,.3); border-radius: 8px; background: #081e35; }
-.saveMenu label { color: #9ec4e9; font-size: 11px; font-weight: 750; text-transform: uppercase; }
-.saveMenu select, .saveMenu button { min-width: 0; height: 34px; border: 1px solid rgba(96,165,250,.3); border-radius: 6px; padding: 0 8px; background: #08223d; color: #e2e8f0; font: inherit; font-size: 12px; }
-.saveMenu button { border-color: rgba(96,165,250,.44); background: rgba(37,99,235,.24); font-weight: 750; cursor: pointer; }
-.saveMenu button:disabled { opacity: .55; cursor: wait; }
 .rowActions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
 .rowActionButton { border: 0; padding: 0; background: none; color: #83e0db; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .rowActionButton:hover, .rowActionButton:focus-visible { color: #fff; text-decoration: underline; }
@@ -175,8 +167,7 @@
   .scheduleGroupHead, .scheduleColumnHead { display: none; }
   .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
   .scheduleDateCell, .scheduleIdentity, .scheduleLocation { grid-column: 1 / -1; }
-  .scheduleDateCell { display: flex; align-items: center; gap: 5px; }
-  .scheduleSelect { position: static; flex: none; width: 20px; height: 20px; margin-right: 3px; }
+  .scheduleDateCell { display: flex; gap: 5px; }
   .scheduleIdentity .rowTitle { font-size: 17px; }
   .scheduleLocation::before, .planningCell::before { content: attr(data-label); display: block; width: 100%; flex-basis: 100%; margin-bottom: 3px; color: #789bb1; font-size: 10px; line-height: 1.2; font-weight: 750; text-transform: uppercase; }
   .scheduleSummary > :nth-child(4) { border-left: 0; margin-left: 0; padding-left: 3px; }
