@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
 
 type CalendarBrand = "google" | "apple" | "outlook";
-type QuickActionKind = "clear" | "share" | "saveView" | "saveSelected" | "schedule";
+type QuickActionKind = "clear" | "share" | "saveView" | "saveSelected" | "schedule" | "select" | "calendar";
 type SectionIconKind = "sync" | "actions" | "lists" | "views" | "status";
 
 type CalendarPlatform = {
@@ -58,6 +58,8 @@ function QuickActionIcon({ kind }: { kind: QuickActionKind }) {
   if (kind === "clear") return <svg {...common} aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>;
   if (kind === "share") return <svg {...common} aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" /><path d="m16 6-4-4-4 4" /><path d="M12 2v14" /></svg>;
   if (kind === "saveView") return <svg {...common} aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" /><path d="M17 21v-8H7v8" /><path d="M7 3v5h8" /></svg>;
+  if (kind === "select") return <svg {...common} aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="m7 12 3 3 7-7" /></svg>;
+  if (kind === "calendar") return <svg {...common} aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18M8 15l3 3 5-5" /></svg>;
   return <svg {...common} aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>;
 }
 
