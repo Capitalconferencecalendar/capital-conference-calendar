@@ -1319,6 +1319,13 @@ function toPublicEvent(event: InternalDiscoveryEvent, includeScheduleInsight = f
     : publicEvent;
 }
 
+export async function getApprovedEventsByIds(ids: string[]): Promise<DiscoveryEvent[]> {
+  if (!ids.length) return [];
+  const selected = new Set(ids);
+  const events = await fetchApprovedEvents();
+  return events.filter((event) => selected.has(event.id)).map((event) => toPublicEvent(event, true));
+}
+
 async function buildMarketViewIntelligenceWithInternal(events: InternalDiscoveryEvent[]): Promise<MarketViewIntelligenceWithInternal> {
   const [{ buildMarketViewIntelligence }, { buildInternalMarketIntelligence }] = await Promise.all([
     import("./marketViewIntelligence"),

@@ -61,6 +61,7 @@
 .monthHeading span:last-child { color: #91b4c8; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .scheduleItem { border-top: 1px solid rgba(147,197,253,.17); }
 .scheduleItem:hover > .scheduleSummary, .scheduleItem:focus-within > .scheduleSummary { background: rgba(56,139,178,.075); }
+.scheduleItem[data-selected="true"] > .scheduleSummary { background: rgba(56,189,248,.09); }
 .scheduleGroupHead, .scheduleColumnHead, .scheduleSummary { display: grid; grid-template-columns: minmax(84px,.7fr) minmax(150px,2.4fr) minmax(75px,.9fr) minmax(90px,1.1fr) minmax(92px,1.1fr) minmax(68px,.75fr) minmax(62px,.65fr); column-gap: 8px; min-width: 0; }
 .scheduleGroupHead { padding: 12px 0 3px; color: #8acde3; font-size: 10.5px; line-height: 1.2; font-weight: 800; text-transform: uppercase; }
 .scheduleGroupHead span:first-child { grid-column: 1 / 4; }
@@ -70,7 +71,9 @@
 .scheduleColumnHead > span:nth-child(4), .scheduleSummary > :nth-child(4) { border-left: 1px solid rgba(89,205,243,.16); margin-left: -8px; padding-left: 8px; }
 .scheduleSummary { align-items: start; padding: 13px 0; transition: background-color .15s ease; }
 .scheduleColumnHead + .scheduleItem { border-top: 0; }
-.scheduleDateCell { display: grid; align-content: start; gap: 3px; min-width: 0; color: #75cfe9; font-size: 11.5px; line-height: 1.25; font-weight: 750; white-space: nowrap; }
+.scheduleDateCell { position: relative; display: grid; align-content: start; gap: 3px; min-width: 0; color: #75cfe9; font-size: 11.5px; line-height: 1.25; font-weight: 750; white-space: nowrap; }
+.scheduleSelect { position: absolute; top: 1px; left: -18px; width: 14px; height: 14px; margin: 0; accent-color: #52c9e3; cursor: pointer; }
+.scheduleSelect:focus-visible { outline: 2px solid #8ae2f4; outline-offset: 2px; }
 .scheduleDateCell strong { color: #f0f8fc; font-size: 14px; line-height: 1.2; font-weight: 800; }
 .scheduleIdentity { min-width: 0; }
 .scheduleIdentity .rowTitle { font-size: 17px; line-height: 1.25; font-weight: 800; }
@@ -167,7 +170,8 @@
   .scheduleGroupHead, .scheduleColumnHead { display: none; }
   .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
   .scheduleDateCell, .scheduleIdentity, .scheduleLocation { grid-column: 1 / -1; }
-  .scheduleDateCell { display: flex; gap: 5px; }
+  .scheduleDateCell { display: flex; align-items: center; gap: 5px; }
+  .scheduleSelect { position: static; flex: none; width: 18px; height: 18px; margin-right: 3px; }
   .scheduleIdentity .rowTitle { font-size: 17px; }
   .scheduleLocation::before, .planningCell::before { content: attr(data-label); display: block; width: 100%; flex-basis: 100%; margin-bottom: 3px; color: #789bb1; font-size: 10px; line-height: 1.2; font-weight: 750; text-transform: uppercase; }
   .scheduleSummary > :nth-child(4) { border-left: 0; margin-left: 0; padding-left: 3px; }

@@ -16,6 +16,7 @@ import { useSavedViews, normalizeSavedViewFilters, type SavedViewFilters } from 
 import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { useWorkspaceEventTitles } from "../../lib/useWorkspaceEventTitles";
+import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 
 export type WorkspaceEvent = {
   id: string;
@@ -3974,31 +3975,9 @@ useEffect(() => {
 
   const shareSelected = () => {
     const selected = filteredEvents.filter((e) => selectedSet.has(e.id)).slice(0, 20);
-    if (!selected.length) return;
-    const lines = selected
-      .map((e) => {
-        const location = [e.city, e.state].filter(Boolean).join(", ") || "Location TBD";
-        const eventUrl = buildEventLink(e);
-        return [
-          `• ${e.title}`,
-          `  Date: ${e.startDate}${e.endDate && e.endDate !== e.startDate ? ` to ${e.endDate}` : ""}`,
-          `  Location: ${location}`,
-          `  Event URL: ${eventUrl || "Not available"}`,
-        ].join("\n");
-      })
-      .join("\n\n");
-
-    const intro = [
-      "This list is provided by Capital Conference Calendar (https://capitalconferencedatabase.com).",
-      "",
-      "Track conference density, active cities, event clusters, and participation trends across the market calendar and convert filtered conference views into continuously updating calendar subscriptions.",
-      "",
-      "Selected Conferences:",
-      "",
-    ].join("\n");
-
-    const body = encodeURIComponent(`${intro}${lines}`);
-    window.location.href = `mailto:?subject=${encodeURIComponent("Selected conferences")}&body=${body}`;
+    const mailto = buildSelectedEventsMailto(selected, buildEventLink);
+    if (!mailto) return;
+    window.location.href = mailto;
     setSelectedEvents([]);
   };
 

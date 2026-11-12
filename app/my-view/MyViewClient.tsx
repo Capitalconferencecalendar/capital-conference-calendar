@@ -9,6 +9,8 @@ import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
 import { useEventSchedule, type ScheduleParticipation, type ScheduleTargetAudience } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
+import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
+import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
 import { scheduleIntelligenceGroups } from "../../lib/scheduleIntelligencePresentation";
@@ -157,6 +159,7 @@ function Section({ id, title, count, open, onToggle, children, className }: { id
 }
 
 export default function MyViewClient() {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
   const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, removeEventsFromList } = useMyLists();
   const { views, status: viewsStatus, error: viewsError, refreshSavedViews } = useSavedViews();
@@ -176,6 +179,8 @@ export default function MyViewClient() {
   const [viewsRailOpen, setViewsRailOpen] = useState(false);
   const [railActionMessage, setRailActionMessage] = useState("");
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
+  const [selectedScheduleIds, setSelectedScheduleIds] = useState<Set<string>>(new Set());
+  const selectionOwner = useRef<string | null>(null);
   const [scheduleDisplay, setScheduleDisplay] = useState<"compact" | "detailed">("compact");
   const [expandedScheduleIds, setExpandedScheduleIds] = useState<Set<string>>(new Set());
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
@@ -207,6 +212,42 @@ export default function MyViewClient() {
 
   const openDiscovery = (params?: URLSearchParams) => {
     window.location.assign(`/discovery${params?.size ? `?${params}` : ""}`);
+  };
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextOwner = session?.user.id || null;
+      if (event === "SIGNED_OUT" || (selectionOwner.current && nextOwner !== selectionOwner.current)) {
+        setSelectedScheduleIds(new Set());
+      }
+      selectionOwner.current = nextOwner;
+    });
+    return () => subscription.unsubscribe();
+  }, [supabase]);
+
+  useEffect(() => {
+    if (scheduleStatus !== "ready") return;
+    const currentIds = new Set(eventIds);
+    setSelectedScheduleIds((previous) => {
+      const next = new Set([...previous].filter((id) => currentIds.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [eventIds, scheduleStatus]);
+
+  const shareScheduleSelection = () => {
+    const selected = [...selectedScheduleIds].flatMap((id) => details.get(id) ? [details.get(id)!] : []);
+    if (selected.length !== selectedScheduleIds.size) {
+      setRailActionMessage("Selected event details are still loading or unavailable to share.");
+      return;
+    }
+    const mailto = buildSelectedEventsMailto(selected, (event) => event.website || event.sourcePage || `${window.location.origin}/discovery?eventId=${encodeURIComponent(event.id)}`);
+    if (!mailto) {
+      setRailActionMessage("Selected event details are unavailable to share.");
+      return;
+    }
+    window.location.href = mailto;
+    setSelectedScheduleIds(new Set());
   };
 
   const openCalendarFeed = (platform: "Google" | "Apple" | "Outlook") => {
@@ -520,9 +561,14 @@ export default function MyViewClient() {
                   label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
                   className: value === "public_companies" ? styles.audiencePublic : value === "private_companies" ? styles.audiencePrivate : value === "investors" ? styles.audienceInvestors : styles.audienceServices,
                 }));
-                return <div className={styles.scheduleItem} key={id}>
+                return <div className={styles.scheduleItem} data-selected={selectedScheduleIds.has(id)} key={id}>
                   <div className={styles.scheduleSummary}>
                     <div className={styles.scheduleDateCell}>
+                      <input className={styles.scheduleSelect} type="checkbox" aria-label={`Select ${event?.title || "scheduled event"}`} checked={selectedScheduleIds.has(id)} onChange={() => setSelectedScheduleIds((previous) => {
+                        const next = new Set(previous);
+                        if (next.has(id)) next.delete(id); else next.add(id);
+                        return next;
+                      })} />
                       <span>{dateParts[0]}</span>{dateParts[1] ? <strong>{dateParts[1]}</strong> : null}
                     </div>
                     <div className={styles.scheduleIdentity}>
@@ -632,7 +678,7 @@ export default function MyViewClient() {
       <ControlPanel
           description="Export, save, sync, and manage selected conferences."
           syncDescription="Sync the approved conference index. Your personal schedule is separate."
-          selectedCount={0}
+          selectedCount={selectedScheduleIds.size}
           quickActionsMessage={railActionMessage || undefined}
           calendarPlatforms={[
             { label: "Google", brand: "google", onClick: () => openCalendarFeed("Google") },
@@ -640,8 +686,8 @@ export default function MyViewClient() {
             { label: "Outlook", brand: "outlook", onClick: () => openCalendarFeed("Outlook") },
           ]}
           quickActions={[
-            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: "Open an unfiltered Discovery view.", onClick: () => openDiscovery() },
-            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Select event cards in Discovery to share them.", onClick: () => setRailActionMessage("Select event cards in Discovery to share them.") },
+            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: selectedScheduleIds.size ? "Deselect scheduled events." : "Open an unfiltered Discovery view.", onClick: () => selectedScheduleIds.size ? setSelectedScheduleIds(new Set()) : openDiscovery() },
+            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Open an email draft with links to selected scheduled events.", disabled: !selectedScheduleIds.size, onClick: shareScheduleSelection },
             { label: "Save Market View", kind: "saveView", accent: "#68d5c3", description: "Open Market View to save its current filters.", onClick: () => window.location.assign("/market-view") },
             { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Select event cards in Discovery to save them.", onClick: () => setRailActionMessage("Select event cards in Discovery to save them to a list.") },
             { label: "Add to Schedule", kind: "schedule", accent: "#51d6c6", description: "Select event cards in Discovery to add them to your schedule.", onClick: () => setRailActionMessage("Select event cards in Discovery to add them to your schedule.") },
