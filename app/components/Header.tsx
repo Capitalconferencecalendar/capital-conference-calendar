@@ -12,6 +12,9 @@ type HeaderProps = {
   workspaceMode?: "getstarted" | "discovery" | "marketview" | "myview";
 };
 
+const accountsNavigationEnabled = process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === "true"
+  || (process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === undefined && process.env.NODE_ENV === "development");
+
 function NavIcon({ name }: { name: "dashboard" | "about" | "contact" | "legal" | "subscribe" | "submit" }) {
   const common = {
     width: 14,
@@ -453,7 +456,7 @@ export default function Header({
                 label="Market View"
                 isActive={isMarketViewActive}
               />
-              <WorkspaceNavButton href="/my-view" label="My View" isActive={isMyViewActive} />
+              {accountsNavigationEnabled ? <WorkspaceNavButton href="/my-view" label="My View" isActive={isMyViewActive} /> : null}
             </div>
           ) : null}
         </form>
@@ -503,7 +506,7 @@ export default function Header({
                 <div
                   style={{
                     position: "absolute",
-                    right: 0,
+                    left: 0,
                     top: "58px",
                     width: "190px",
                     borderRadius: "8px",
@@ -520,8 +523,10 @@ export default function Header({
                     { href: "/get-started", label: "Get Started", active: workspaceMode === "getstarted" },
                     { href: "/discovery", label: "Discovery", active: workspaceMode === "discovery" },
                     { href: "/market-view", label: "Market View", active: workspaceMode === "marketview" },
-                    { href: "/my-view", label: "My View", active: workspaceMode === "myview" },
-                    { href: accountHref, label: accountLabel, active: active === "account" },
+                    ...(accountsNavigationEnabled ? [
+                      { href: "/my-view", label: "My View", active: workspaceMode === "myview" },
+                      { href: accountHref, label: accountLabel, active: active === "account" },
+                    ] : []),
                     { href: "/about", label: "About", icon: "about" as const, active: active === "about" },
                     { href: "/contact", label: "Contact", icon: "contact" as const, active: active === "contact" },
                     { href: "/submit", label: "Submit", icon: "submit" as const, active: active === "submit" },
@@ -593,11 +598,11 @@ export default function Header({
                 isActive={active === "submit"}
                 compact={false}
               />
-              <TopNavLink
+              {accountsNavigationEnabled ? <TopNavLink
                 href={accountHref}
                 label={accountLabel}
                 isActive={active === "account"}
-              />
+              /> : null}
             </>
           )}
         </div>
