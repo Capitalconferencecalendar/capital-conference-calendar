@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/browser";
+import { accountsEnabled } from "../../../lib/accountsVisibility";
 
 type CalendarBrand = "google" | "apple" | "outlook";
 type QuickActionKind = "clear" | "share" | "saveView" | "saveSelected" | "schedule";
@@ -228,10 +229,10 @@ export default function ControlPanel({
               </span>
             </div>
             <div style={{ padding: "0 14px 14px" }}>
-              <div role="group" aria-label="Calendar feed" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 4, marginBottom: 10 }}>
+              {accountsEnabled ? <div role="group" aria-label="Calendar feed" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 4, marginBottom: 10 }}>
                 <button type="button" aria-pressed={calendarMode === "index"} onClick={() => setCalendarMode("index")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "index" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>Conference Index</button>
                 <button type="button" aria-pressed={calendarMode === "schedule"} onClick={() => setCalendarMode("schedule")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "schedule" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>My Schedule</button>
-              </div>
+              </div> : null}
               <div style={{ color: "#c6d7ee", fontSize: 13, marginBottom: 12, lineHeight: 1.4 }}>{calendarMode === "index" ? syncDescription : "Keep events in My Schedule synced to your calendar. Changes update automatically based on your calendar provider's refresh schedule."}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px", marginBottom: "2px" }}>
                 {calendarPlatforms.map((platform) => (

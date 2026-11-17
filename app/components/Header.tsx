@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { getSupabaseConfig } from "../../lib/supabase/config";
+import { accountsEnabled } from "../../lib/accountsVisibility";
 
 type HeaderProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -12,8 +13,7 @@ type HeaderProps = {
   workspaceMode?: "getstarted" | "discovery" | "marketview" | "myview";
 };
 
-const accountsNavigationEnabled = process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === "true"
-  || (process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === undefined && process.env.NODE_ENV === "development");
+const accountsNavigationEnabled = accountsEnabled;
 
 function NavIcon({ name }: { name: "dashboard" | "about" | "contact" | "legal" | "subscribe" | "submit" }) {
   const common = {
