@@ -57,6 +57,24 @@
 .scheduleFilters button.activeFilter span { color: #88e4f5; }
 .scheduleFilters button:hover, .scheduleFilters button:focus-visible { border-bottom-color: #59cdf3; color: #fff; }
 .scheduleMonth { min-width: 0; container-type: inline-size; }
+.compactScheduleGrid { min-width: 0; container-type: inline-size; }
+.scheduleColumnHead.compactColumnHead, .compactItem .scheduleSummary { grid-template-columns: 88px minmax(165px,2.1fr) minmax(68px,.65fr) minmax(120px,1.2fr) minmax(110px,1.1fr) 50px 20px; column-gap: 6px; }
+.scheduleColumnHead.compactColumnHead { padding: 7px 0 9px; font-size: 10px; }
+.scheduleColumnHead.compactColumnHead > span:nth-child(4) { margin-left: 0; padding-left: 3px; border-left: 0; }
+.compactItem .scheduleSummary { min-height: 70px; box-sizing: border-box; align-items: center; padding: 9px 0; }
+.compactItem .scheduleDateCell { padding-left: 16px; }
+.compactItem .scheduleSelect { left: 0; }
+.compactItem .scheduleIdentity .rowTitle { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; line-height: 1.25; }
+.compactItem .scheduleIdentity .rowMeta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 3px; font-size: 11.5px; }
+.compactItem .planningCell { flex-wrap: nowrap; align-items: center; overflow: hidden; }
+.compactItem .planningPill { flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
+.compactItem .planningPill, .compactItem .compactMore { font-size: 10px; }
+.compactItem .scheduleDateCell strong { font-size: 12px; }
+.compactMore { flex: none; color: #9bb2c0; font-size: 11px; font-weight: 700; }
+.compactDetailsLabel { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.compactItem .expandRow { justify-content: center; width: 24px; height: 26px; align-items: center; }
+.compactItem .expandChevron { font-size: 17px; }
+.compactItem .scheduleSummary > :nth-child(4) { border-left: 0; margin-left: 0; padding-left: 3px; }
 .monthHeading { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 15px 0 9px; border-bottom: 1px solid rgba(89,205,243,.25); box-shadow: 0 1px 0 rgba(89,205,243,.05); color: #95def2; font-size: 14px; line-height: 1.2; font-weight: 800; text-transform: uppercase; }
 .monthHeading span:last-child { color: #91b4c8; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .scheduleItem { border-top: 1px solid rgba(147,197,253,.17); }
@@ -169,7 +187,11 @@
 @container (max-width: 690px) {
   .scheduleGroupHead, .scheduleColumnHead { display: none; }
   .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
+  .compactItem .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); min-height: 0; align-items: start; }
   .scheduleDateCell, .scheduleIdentity, .scheduleLocation { grid-column: 1 / -1; }
+  .compactItem .scheduleDateCell { padding-left: 0; }
+  .compactItem .scheduleSelect { position: static; }
+  .compactItem .planningCell { flex-wrap: wrap; }
   .scheduleDateCell { display: flex; align-items: center; gap: 5px; }
   .scheduleSelect { position: static; flex: none; width: 18px; height: 18px; margin-right: 3px; }
   .scheduleIdentity .rowTitle { font-size: 17px; }
