@@ -541,10 +541,10 @@ export default function MyViewClient() {
             scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
             scheduleStatus === "ready" ? <div className={scheduleDisplay === "compact" ? styles.compactScheduleGrid : undefined}>
               {scheduleDisplay === "compact" ? <div className={`${styles.scheduleColumnHead} ${styles.compactColumnHead}`} aria-hidden="true">
-                <span>Date</span><span>Event</span><span>Location</span><span>Participation</span><span>Looking to Meet</span><span>Travel</span><span></span>
+                <span></span><span>Date</span><span>Event</span><span>Location</span><span>Participation</span><span>Looking to Meet</span><span></span>
               </div> : null}
-              {scheduleMonthGroups.map((group) => <div className={styles.scheduleMonth} key={group.key}>
-              <div className={styles.monthHeading}><span>{group.label}</span><span>{group.rows.length} {group.rows.length === 1 ? "event" : "events"}</span></div>
+              {(scheduleDisplay === "compact" ? [{ key: "all", label: "", rows: filteredScheduleRows }] : scheduleMonthGroups).map((group) => <div className={styles.scheduleMonth} key={group.key}>
+              {scheduleDisplay === "detailed" ? <div className={styles.monthHeading}><span>{group.label}</span><span>{group.rows.length} {group.rows.length === 1 ? "event" : "events"}</span></div> : null}
               {scheduleDisplay === "detailed" ? <><div className={styles.scheduleGroupHead} aria-hidden="true"><span>Event Info</span><span>Your Plan</span></div>
               <div className={styles.scheduleColumnHead} aria-hidden="true">
                 <span>Date</span><span>Event</span><span>Location</span><span>Participation</span><span>Target Audience</span><span>Travel</span><span>Details</span>
@@ -565,14 +565,16 @@ export default function MyViewClient() {
                   label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
                   className: value === "public_companies" ? styles.audiencePublic : value === "private_companies" ? styles.audiencePrivate : value === "investors" ? styles.audienceInvestors : styles.audienceServices,
                 }));
+                const selectionControl = <input className={styles.scheduleSelect} type="checkbox" aria-label={`Select ${event?.title || "scheduled event"}`} checked={selectedScheduleIds.has(id)} onChange={() => setSelectedScheduleIds((previous) => {
+                  const next = new Set(previous);
+                  if (next.has(id)) next.delete(id); else next.add(id);
+                  return next;
+                })} />;
                 return <div className={`${styles.scheduleItem} ${scheduleDisplay === "compact" ? styles.compactItem : ""}`} data-selected={selectedScheduleIds.has(id)} key={id}>
                   <div className={styles.scheduleSummary}>
+                    {scheduleDisplay === "compact" ? <div className={styles.compactSelectCell}>{selectionControl}</div> : null}
                     <div className={styles.scheduleDateCell}>
-                      <input className={styles.scheduleSelect} type="checkbox" aria-label={`Select ${event?.title || "scheduled event"}`} checked={selectedScheduleIds.has(id)} onChange={() => setSelectedScheduleIds((previous) => {
-                        const next = new Set(previous);
-                        if (next.has(id)) next.delete(id); else next.add(id);
-                        return next;
-                      })} />
+                      {scheduleDisplay === "detailed" ? selectionControl : null}
                       <span>{dateParts[0]}</span>{dateParts[1] ? <strong>{dateParts[1]}</strong> : null}
                     </div>
                     <div className={styles.scheduleIdentity}>
@@ -590,7 +592,7 @@ export default function MyViewClient() {
                     <button className={styles.planningCell} type="button" data-label={scheduleDisplay === "compact" ? "Looking to Meet" : "Target Audience"} aria-label={`Edit target audience for ${event?.title || "scheduled event"}`} aria-expanded={editingScheduleId === id && scheduleEditorSection === "audience"} aria-controls={editingScheduleId === id ? `schedule-editor-${id}` : undefined} onClick={() => beginScheduleEdit(id, "audience")}>
                       {audiences.length ? (scheduleDisplay === "compact" ? <><span className={`${styles.planningPill} ${audiences[0].className}`}>{audiences[0].label}</span>{audiences.length > 1 ? <span className={styles.compactMore}>+{audiences.length - 1}</span> : null}</> : audiences.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>)) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
-                    <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span className={styles.addPlanning}>+ Add travel</span></button>
+                    {scheduleDisplay === "detailed" ? <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => { setEditingScheduleId(null); setTravelOpenId(travelOpenId === id ? null : id); }}><span className={styles.addPlanning}>+ Add travel</span></button> : null}
                     <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
                       setExpandedScheduleIds((previous) => {
                         const next = new Set(previous);
@@ -602,7 +604,7 @@ export default function MyViewClient() {
                   {editingScheduleId === id ? <div id={`schedule-editor-${id}`} className={styles.planningEditor}>
                     <ParticipationEditor value={participationDraft} visibleSection={scheduleEditorSection} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setEditingScheduleId(null)} saving={actionBusy || scheduleBusy} submitLabel="Save" />
                   </div> : null}
-                  {travelOpenId === id ? <div id={`schedule-travel-${id}`} className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
+                  {scheduleDisplay === "detailed" && travelOpenId === id ? <div id={`schedule-travel-${id}`} className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
                   {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceHeader}>
