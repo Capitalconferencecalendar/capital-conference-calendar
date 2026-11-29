@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
+import { applyParticipation, settleParticipation } from "./scheduleEntryState";
 
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
@@ -30,6 +31,28 @@ function participationColumns(value: ScheduleParticipation) {
   };
 }
 
+type ScheduleRow = {
+  event_id: string;
+  attendance_scope: AttendanceScope;
+  is_sponsoring: boolean;
+  is_presenting: boolean;
+  is_taking_meetings: boolean;
+  target_audiences: ScheduleTargetAudience[];
+};
+
+const scheduleColumns = "event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings,target_audiences";
+
+function toEntry(row: ScheduleRow): ScheduleEntry {
+  return {
+    eventId: row.event_id,
+    attendanceScope: row.attendance_scope,
+    isSponsoring: row.is_sponsoring,
+    isPresenting: row.is_presenting,
+    isTakingMeetings: row.is_taking_meetings,
+    targetAudiences: row.target_audiences,
+  };
+}
+
 export function useEventSchedule() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [eventIds, setEventIds] = useState<string[]>([]);
@@ -37,9 +60,28 @@ export function useEventSchedule() {
   const [status, setStatus] = useState<ScheduleStatus>("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [readRevision, setReadRevision] = useState(0);
   const readVersion = useRef(0);
+  const owner = useRef<string | null>(null);
+  const ownerVersion = useRef(0);
+  const pendingCount = useRef(0);
+  const confirmedEntries = useRef(new Map<string, ScheduleEntry>());
+  const editVersions = useRef(new Map<string, number>());
+  const writeQueues = useRef(new Map<string, Promise<unknown>>());
+
+  const beginWrite = useCallback(() => {
+    pendingCount.current += 1;
+    setBusy(true);
+  }, []);
+
+  const endWrite = useCallback((version: number) => {
+    if (version !== ownerVersion.current) return;
+    pendingCount.current = Math.max(0, pendingCount.current - 1);
+    setBusy(pendingCount.current > 0);
+  }, []);
 
   const refreshSchedule = useCallback(async () => {
+    if (pendingCount.current) return;
     const version = ++readVersion.current;
     if (!supabase) {
       setStatus("error");
@@ -56,6 +98,8 @@ export function useEventSchedule() {
       return;
     }
     if (!sessionData.session) {
+      owner.current = null;
+      confirmedEntries.current.clear();
       setEventIds([]);
       setEntries([]);
       setStatus("anonymous");
@@ -64,6 +108,8 @@ export function useEventSchedule() {
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (version !== readVersion.current) return;
     if (userError || !userData.user) {
+      owner.current = null;
+      confirmedEntries.current.clear();
       setEventIds([]);
       setEntries([]);
       setStatus("anonymous");
@@ -71,7 +117,7 @@ export function useEventSchedule() {
     }
     const { data, error: readError } = await supabase
       .from("user_schedule")
-      .select("event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings,target_audiences")
+      .select(scheduleColumns)
       .eq("user_id", userData.user.id)
       .order("created_at", { ascending: true });
     if (version !== readVersion.current) return;
@@ -80,30 +126,41 @@ export function useEventSchedule() {
       setError("Could not load My Event Schedule. Try again.");
       return;
     }
-    setEventIds((data || []).map((row) => row.event_id));
-    setEntries((data || []).map((row) => ({
-      eventId: row.event_id,
-      attendanceScope: row.attendance_scope as AttendanceScope,
-      isSponsoring: row.is_sponsoring,
-      isPresenting: row.is_presenting,
-      isTakingMeetings: row.is_taking_meetings,
-      targetAudiences: row.target_audiences as ScheduleTargetAudience[],
-    })));
+    owner.current = userData.user.id;
+    const nextEntries = (data || []).map((row) => toEntry(row as ScheduleRow));
+    confirmedEntries.current = new Map(nextEntries.map((entry) => [entry.eventId, entry]));
+    setEventIds(nextEntries.map((entry) => entry.eventId));
+    setEntries(nextEntries);
     setStatus("ready");
+    setReadRevision((value) => value + 1);
   }, [supabase]);
 
   useEffect(() => {
     void refreshSchedule();
     if (!supabase) return;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN") {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && owner.current !== (session?.user.id || null)) {
         readVersion.current += 1;
+        ownerVersion.current += 1;
+        owner.current = null;
+        confirmedEntries.current.clear();
+        editVersions.current.clear();
+        writeQueues.current.clear();
+        pendingCount.current = 0;
+        setBusy(false);
         setEventIds([]);
         setEntries([]);
         setStatus("loading");
       }
       if (event === "SIGNED_OUT") {
         readVersion.current += 1;
+        ownerVersion.current += 1;
+        owner.current = null;
+        confirmedEntries.current.clear();
+        editVersions.current.clear();
+        writeQueues.current.clear();
+        pendingCount.current = 0;
+        setBusy(false);
         setEventIds([]);
         setEntries([]);
         setStatus("anonymous");
@@ -138,65 +195,120 @@ export function useEventSchedule() {
     if (!userId || !supabase) return false;
     const uniqueIds = [...new Set(ids.filter(Boolean))];
     if (!uniqueIds.length) return true;
-    setBusy(true);
+    const version = ownerVersion.current;
+    readVersion.current += 1;
+    if (owner.current === userId) setStatus("ready");
+    beginWrite();
+    const reloadAfterWrite = owner.current !== userId;
     try {
-      const { error: writeError } = await supabase.from("user_schedule").upsert(
+      const { data, error: writeError } = await supabase.from("user_schedule").upsert(
         uniqueIds.map((eventId) => ({ user_id: userId, event_id: eventId, ...participationColumns(participation) })),
         { onConflict: "user_id,event_id", ignoreDuplicates: true }
-      );
+      ).select(scheduleColumns);
       if (writeError) throw writeError;
-      await refreshSchedule();
+      if (version === ownerVersion.current && owner.current === userId && data?.length) {
+        const inserted = data.map((row) => toEntry(row as ScheduleRow));
+        inserted.forEach((entry) => confirmedEntries.current.set(entry.eventId, entry));
+        setEventIds((previous) => [...previous, ...inserted.map((entry) => entry.eventId).filter((id) => !previous.includes(id))]);
+        setEntries((previous) => [...previous, ...inserted.filter((entry) => !previous.some((old) => old.eventId === entry.eventId))]);
+      }
       return true;
     } finally {
-      setBusy(false);
+      endWrite(version);
+      if (reloadAfterWrite && version === ownerVersion.current) void refreshSchedule();
     }
-  }, [currentUserId, refreshSchedule, supabase]);
+  }, [beginWrite, currentUserId, endWrite, refreshSchedule, supabase]);
 
   const setParticipation = useCallback(async (eventId: string, participation: ScheduleParticipation) => {
     const userId = await currentUserId();
-    if (!userId || !supabase) return false;
-    setBusy(true);
-    try {
+    if (!userId || !supabase || owner.current !== userId) return false;
+    const version = ownerVersion.current;
+    const editVersion = (editVersions.current.get(eventId) || 0) + 1;
+    editVersions.current.set(eventId, editVersion);
+    readVersion.current += 1;
+    setStatus("ready");
+    setEntries((previous) => applyParticipation(previous, eventId, participation));
+    beginWrite();
+    const previousWrite = writeQueues.current.get(eventId) || Promise.resolve();
+    const write = previousWrite.catch(() => {}).then(async () => {
+      if (version !== ownerVersion.current || owner.current !== userId) return false;
       const { data, error: writeError } = await supabase.from("user_schedule")
         .update(participationColumns(participation))
-        .eq("user_id", userId).eq("event_id", eventId).select("event_id").maybeSingle();
+        .eq("user_id", userId).eq("event_id", eventId).select(scheduleColumns).maybeSingle();
       if (writeError || !data) throw new Error("Could not save participation. Try again.");
-      await refreshSchedule();
+      if (version === ownerVersion.current && owner.current === userId) {
+        const confirmed = toEntry(data as ScheduleRow);
+        confirmedEntries.current.set(eventId, confirmed);
+        if (editVersions.current.get(eventId) === editVersion) {
+          setEntries((previous) => settleParticipation(previous, eventId, confirmed, editVersion, editVersions.current.get(eventId) || 0));
+        }
+      }
       return true;
-    } finally {
-      setBusy(false);
-    }
-  }, [currentUserId, refreshSchedule, supabase]);
+    }).catch((error) => {
+      if (version === ownerVersion.current && editVersions.current.get(eventId) === editVersion) {
+        const confirmed = confirmedEntries.current.get(eventId);
+        if (confirmed) setEntries((previous) => settleParticipation(previous, eventId, confirmed, editVersion, editVersions.current.get(eventId) || 0));
+      }
+      throw error;
+    }).finally(() => {
+      if (writeQueues.current.get(eventId) === write) writeQueues.current.delete(eventId);
+      endWrite(version);
+    });
+    writeQueues.current.set(eventId, write);
+    return write;
+  }, [beginWrite, currentUserId, endWrite, supabase]);
 
   const removeFromSchedule = useCallback(async (eventId: string) => {
     const userId = await currentUserId();
     if (!userId || !supabase) return false;
-    setBusy(true);
+    const version = ownerVersion.current;
+    readVersion.current += 1;
+    if (owner.current === userId) setStatus("ready");
+    beginWrite();
+    const reloadAfterWrite = owner.current !== userId;
     try {
-      const { error: writeError } = await supabase.from("user_schedule")
-        .delete().eq("user_id", userId).eq("event_id", eventId);
+      const { data, error: writeError } = await supabase.from("user_schedule")
+        .delete().eq("user_id", userId).eq("event_id", eventId).select("event_id");
       if (writeError) throw writeError;
-      await refreshSchedule();
+      if (version === ownerVersion.current && owner.current === userId && data?.length) {
+        confirmedEntries.current.delete(eventId);
+        editVersions.current.delete(eventId);
+        setEventIds((previous) => previous.filter((id) => id !== eventId));
+        setEntries((previous) => previous.filter((entry) => entry.eventId !== eventId));
+      }
       return true;
     } finally {
-      setBusy(false);
+      endWrite(version);
+      if (reloadAfterWrite && version === ownerVersion.current) void refreshSchedule();
     }
-  }, [currentUserId, refreshSchedule, supabase]);
+  }, [beginWrite, currentUserId, endWrite, refreshSchedule, supabase]);
 
   const clearSchedule = useCallback(async () => {
     const userId = await currentUserId();
     if (!userId || !supabase) return false;
-    setBusy(true);
+    const version = ownerVersion.current;
+    readVersion.current += 1;
+    if (owner.current === userId) setStatus("ready");
+    beginWrite();
+    const reloadAfterWrite = owner.current !== userId;
     try {
+      await Promise.allSettled([...writeQueues.current.values()]);
+      if (version !== ownerVersion.current) return false;
       const { error: writeError } = await supabase.from("user_schedule")
         .delete().eq("user_id", userId);
       if (writeError) throw writeError;
-      await refreshSchedule();
+      if (version === ownerVersion.current && owner.current === userId) {
+        confirmedEntries.current.clear();
+        editVersions.current.clear();
+        setEventIds([]);
+        setEntries([]);
+      }
       return true;
     } finally {
-      setBusy(false);
+      endWrite(version);
+      if (reloadAfterWrite && version === ownerVersion.current) void refreshSchedule();
     }
-  }, [currentUserId, refreshSchedule, supabase]);
+  }, [beginWrite, currentUserId, endWrite, refreshSchedule, supabase]);
 
-  return { eventIds, entries, status, error, busy, refreshSchedule, addToSchedule, setParticipation, removeFromSchedule, clearSchedule };
+  return { eventIds, entries, status, error, busy, readRevision, refreshSchedule, addToSchedule, setParticipation, removeFromSchedule, clearSchedule };
 }

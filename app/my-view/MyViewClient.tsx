@@ -160,13 +160,16 @@ function Section({ id, title, count, open, onToggle, children, className }: { id
 
 export default function MyViewClient() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
+  const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, readRevision, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
   const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, removeEventsFromList } = useMyLists();
   const { views, status: viewsStatus, error: viewsError, refreshSavedViews } = useSavedViews();
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const [listsOpen, setListsOpen] = useState(false);
   const [viewsOpen, setViewsOpen] = useState(false);
   const [details, setDetails] = useState<Map<string, DiscoveryEvent>>(new Map());
+  const detailsRef = useRef(details);
+  const hydratedRevision = useRef(0);
+  const hydratedRetry = useRef(0);
   const [detailStatus, setDetailStatus] = useState<DetailStatus>("idle");
   const [detailError, setDetailError] = useState("");
   const [detailRetry, setDetailRetry] = useState(0);
@@ -193,6 +196,9 @@ export default function MyViewClient() {
   const [participationDraft, setParticipationDraft] = useState<ScheduleParticipation>(blankParticipation);
   const [participationError, setParticipationError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const eventIdsKey = eventIds.join("\0");
+
+  useEffect(() => { detailsRef.current = details; }, [details]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -220,6 +226,9 @@ export default function MyViewClient() {
       const nextOwner = session?.user.id || null;
       if (event === "SIGNED_OUT" || (selectionOwner.current && nextOwner !== selectionOwner.current)) {
         setSelectedScheduleIds(new Set());
+        detailsRef.current = new Map();
+        setDetails(new Map());
+        setDetailStatus("idle");
       }
       selectionOwner.current = nextOwner;
     });
@@ -263,29 +272,47 @@ export default function MyViewClient() {
   };
 
   useEffect(() => {
-    if (scheduleStatus !== "ready" || !eventIds.length) {
+    if (scheduleStatus === "anonymous" || (scheduleStatus === "ready" && !eventIdsKey)) {
+      detailsRef.current = new Map();
       setDetails(new Map());
       setDetailStatus("idle");
       return;
     }
+    if (scheduleStatus !== "ready") return;
+    const ids = eventIdsKey.split("\0");
+    const currentIds = new Set(ids);
+    const retained = new Map([...detailsRef.current].filter(([id]) => currentIds.has(id)));
+    if (retained.size !== detailsRef.current.size) {
+      detailsRef.current = retained;
+      setDetails(retained);
+    }
+    const refreshAll = readRevision !== hydratedRevision.current || detailRetry !== hydratedRetry.current;
+    hydratedRevision.current = readRevision;
+    hydratedRetry.current = detailRetry;
+    const idsToFetch = refreshAll ? ids : ids.filter((id) => !retained.has(id));
+    if (!idsToFetch.length) {
+      setDetailStatus("ready");
+      return;
+    }
     const controller = new AbortController();
-    setDetails(new Map());
     setDetailStatus("loading");
     setDetailError("");
 
     async function hydrate() {
       try {
         const found = new Map<string, DiscoveryEvent>();
-        for (let offset = 0; offset < eventIds.length; offset += 25) {
+        for (let offset = 0; offset < idsToFetch.length; offset += 25) {
           const params = new URLSearchParams({ schedule: "1", scheduleInsight: "1", limit: "30" });
-          eventIds.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
+          idsToFetch.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
           const response = await fetch(`/api/events?${params}`, { signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error("Could not load scheduled conference details.");
           const page = await response.json() as EventPage;
           page.events.forEach((event) => found.set(event.id, event));
         }
         if (!controller.signal.aborted) {
-          setDetails(found);
+          const next = new Map([...retained, ...found]);
+          detailsRef.current = next;
+          setDetails(next);
           setDetailStatus("ready");
         }
       } catch {
@@ -297,7 +324,7 @@ export default function MyViewClient() {
     }
     void hydrate();
     return () => controller.abort();
-  }, [scheduleStatus, eventIds, detailRetry]);
+  }, [scheduleStatus, eventIdsKey, readRevision, detailRetry]);
 
   const expandedList = lists.find((list) => list.id === expandedListId);
   const expandedEventIds = expandedList?.eventIds;
@@ -536,8 +563,8 @@ export default function MyViewClient() {
           {scheduleStatus === "loading" ? <div className={styles.state}>Loading your schedule...</div> :
             scheduleStatus === "error" ? <div className={styles.state}>{scheduleError}<button className={styles.retry} type="button" onClick={() => void refreshSchedule()}>Retry</button></div> :
             scheduleStatus === "ready" && !eventIds.length ? <div className={styles.state}>No scheduled conferences yet. <Link href="/discovery">Explore Discovery</Link> to add one.</div> :
-            scheduleStatus === "ready" && detailStatus === "loading" ? <div className={styles.state}>Loading conference details...</div> :
-            scheduleStatus === "ready" && detailStatus === "error" ? <div className={styles.state}>{detailError}<button className={styles.retry} type="button" onClick={() => setDetailRetry((value) => value + 1)}>Retry</button></div> :
+            scheduleStatus === "ready" && detailStatus === "loading" && !details.size ? <div className={styles.state}>Loading conference details...</div> :
+            scheduleStatus === "ready" && detailStatus === "error" && !details.size ? <div className={styles.state}>{detailError}<button className={styles.retry} type="button" onClick={() => setDetailRetry((value) => value + 1)}>Retry</button></div> :
             scheduleStatus === "ready" && !filteredScheduleRows.length ? <div className={styles.state}>No scheduled conferences match this filter.</div> :
             scheduleStatus === "ready" ? <div className={scheduleDisplay === "compact" ? styles.compactScheduleGrid : undefined}>
               {scheduleDisplay === "compact" ? <div className={`${styles.scheduleColumnHead} ${styles.compactColumnHead}`} aria-hidden="true">
