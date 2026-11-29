@@ -1326,6 +1326,44 @@ export async function getApprovedEventsByIds(ids: string[]): Promise<DiscoveryEv
   return events.filter((event) => selected.has(event.id)).map((event) => toPublicEvent(event, true));
 }
 
+export async function getApprovedScheduleDetailsByIds(ids: string[]): Promise<DiscoveryEvent[]> {
+  if (!ids.length) return [];
+  const baseId = process.env.AIRTABLE_BASE_ID;
+  const token = process.env.AIRTABLE_TOKEN;
+  if (!baseId || !token) throw new Error("Missing Airtable environment variables.");
+
+  const uniqueIds = [...new Set(ids)];
+  const url = new URL(`https://api.airtable.com/v0/${baseId}/${EVENTS_2_TABLE_ID}`);
+  url.searchParams.set("pageSize", "100");
+  url.searchParams.set("returnFieldsByFieldId", "true");
+  url.searchParams.set("filterByFormula", `OR(${[...uniqueIds].sort().map((id) => `RECORD_ID()="${id}"`).join(",")})`);
+
+  let response: Response | undefined;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "force-cache",
+        next: { revalidate: 60 },
+      });
+      if (response.ok) break;
+      lastError = new Error(`Airtable fetch failed: ${response.status} ${response.statusText}`);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!response?.ok) throw lastError || new Error("Airtable request did not return a response.");
+
+  const data = await response.json() as { records?: AirtableRecord[] };
+  const approved = new Map((data.records || [])
+    .filter((record) => isWebsiteApproved(record.fields || {}))
+    .map(mapRecord)
+    .filter((event) => event.startDate)
+    .map((event) => [event.id, toPublicEvent(event, true)]));
+  return uniqueIds.flatMap((id) => approved.has(id) ? [approved.get(id)!] : []);
+}
+
 async function buildMarketViewIntelligenceWithInternal(events: InternalDiscoveryEvent[]): Promise<MarketViewIntelligenceWithInternal> {
   const [{ buildMarketViewIntelligence }, { buildInternalMarketIntelligence }] = await Promise.all([
     import("./marketViewIntelligence"),

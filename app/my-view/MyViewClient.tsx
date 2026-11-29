@@ -302,7 +302,7 @@ export default function MyViewClient() {
       try {
         const found = new Map<string, DiscoveryEvent>();
         for (let offset = 0; offset < idsToFetch.length; offset += 25) {
-          const params = new URLSearchParams({ schedule: "1", scheduleInsight: "1", limit: "30" });
+          const params = new URLSearchParams({ scheduleDetails: "1" });
           idsToFetch.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
           const response = await fetch(`/api/events?${params}`, { signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error("Could not load scheduled conference details.");
