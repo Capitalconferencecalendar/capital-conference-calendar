@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
 import { applyParticipation, settleParticipation } from "./scheduleEntryState";
+import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
 
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
@@ -80,7 +81,7 @@ export function useEventSchedule() {
     setBusy(pendingCount.current > 0);
   }, []);
 
-  const refreshSchedule = useCallback(async () => {
+  const refreshSchedule = useCallback(async (background = false) => {
     if (pendingCount.current) return;
     const version = ++readVersion.current;
     if (!supabase) {
@@ -88,12 +89,12 @@ export function useEventSchedule() {
       setError("My Event Schedule is unavailable right now.");
       return;
     }
-    setStatus("loading");
+    if (!background) setStatus("loading");
     setError("");
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (version !== readVersion.current) return;
     if (sessionError) {
-      setStatus("error");
+      if (!background) setStatus("error");
       setError("Could not check your account session. Try again.");
       return;
     }
@@ -105,9 +106,9 @@ export function useEventSchedule() {
       setStatus("anonymous");
       return;
     }
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const { user, error: userError } = await getVerifiedWorkspaceUser(supabase);
     if (version !== readVersion.current) return;
-    if (userError || !userData.user) {
+    if (userError || !user) {
       owner.current = null;
       confirmedEntries.current.clear();
       setEventIds([]);
@@ -118,15 +119,15 @@ export function useEventSchedule() {
     const { data, error: readError } = await supabase
       .from("user_schedule")
       .select(scheduleColumns)
-      .eq("user_id", userData.user.id)
+      .eq("user_id", user.id)
       .order("created_at", { ascending: true });
     if (version !== readVersion.current) return;
     if (readError) {
-      setStatus("error");
+      if (!background) setStatus("error");
       setError("Could not load My Event Schedule. Try again.");
       return;
     }
-    owner.current = userData.user.id;
+    owner.current = user.id;
     const nextEntries = (data || []).map((row) => toEntry(row as ScheduleRow));
     confirmedEntries.current = new Map(nextEntries.map((entry) => [entry.eventId, entry]));
     setEventIds(nextEntries.map((entry) => entry.eventId));
@@ -139,7 +140,9 @@ export function useEventSchedule() {
     void refreshSchedule();
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && owner.current !== (session?.user.id || null)) {
+      const accountChanged = event === "SIGNED_IN" && owner.current !== (session?.user.id || null);
+      if (accountChanged || event === "SIGNED_OUT") invalidateWorkspaceAuth();
+      if (accountChanged) {
         readVersion.current += 1;
         ownerVersion.current += 1;
         owner.current = null;
@@ -165,15 +168,14 @@ export function useEventSchedule() {
         setEntries([]);
         setStatus("anonymous");
       }
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+      if (accountChanged) {
         window.setTimeout(() => { void refreshSchedule(); }, 0);
       }
     });
-    const onFocus = () => { void refreshSchedule(); };
-    window.addEventListener("focus", onFocus);
+    const unsubscribeFocus = subscribeWorkspaceFocus(() => { void refreshSchedule(true); });
     return () => {
       subscription.unsubscribe();
-      window.removeEventListener("focus", onFocus);
+      unsubscribeFocus();
     };
   }, [refreshSchedule, supabase]);
 

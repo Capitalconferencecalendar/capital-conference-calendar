@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { getSupabaseConfig } from "../../lib/supabase/config";
 import { accountsEnabled } from "../../lib/accountsVisibility";
+import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "../../lib/supabase/workspaceRefresh";
 
 type HeaderProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -199,22 +200,39 @@ export default function Header({
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
     let mounted = true;
+    let version = 0;
+    let verifiedUserId: string | null = null;
     const refresh = () => {
-      void supabase.auth.getUser().then(({ data, error }) => {
-        if (mounted) setAccountState(!error && data.user?.id ? "authenticated" : "anonymous");
+      const current = ++version;
+      void getVerifiedWorkspaceUser(supabase).then(({ user, error }) => {
+        if (mounted && current === version) {
+          verifiedUserId = !error && user?.id ? user.id : null;
+          setAccountState(verifiedUserId ? "authenticated" : "anonymous");
+        }
       });
     };
     refresh();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(refresh, 0);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        invalidateWorkspaceAuth();
+        version += 1;
+        verifiedUserId = null;
+        setAccountState("anonymous");
+      } else if (event === "SIGNED_IN" && verifiedUserId !== (session?.user.id || null)) {
+        invalidateWorkspaceAuth();
+        window.setTimeout(refresh, 0);
+      } else if (event === "TOKEN_REFRESHED") {
+        invalidateWorkspaceAuth();
+        window.setTimeout(refresh, 0);
+      }
     });
-    window.addEventListener("focus", refresh);
+    const unsubscribeFocus = subscribeWorkspaceFocus(refresh);
     return () => {
       mounted = false;
       subscription.unsubscribe();
-      window.removeEventListener("focus", refresh);
+      unsubscribeFocus();
     };
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 1023px)");

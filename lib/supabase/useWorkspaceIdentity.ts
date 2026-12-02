@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
 import type { WorkspaceIdentity } from "./workspacePreferences";
+import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
 
 export function useWorkspaceIdentity() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
@@ -15,27 +16,34 @@ export function useWorkspaceIdentity() {
     }
     let active = true;
     let version = 0;
+    let verifiedUserId: string | null = null;
     const resolve = async () => {
       const current = ++version;
-      const { data, error } = await supabase.auth.getUser();
-      if (active && current === version) setIdentity(!error && data.user ? data.user.id : "anonymous");
+      const { user, error } = await getVerifiedWorkspaceUser(supabase);
+      if (active && current === version) {
+        verifiedUserId = !error && user ? user.id : null;
+        setIdentity(verifiedUserId || "anonymous");
+      }
     };
     void resolve();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        invalidateWorkspaceAuth();
         version += 1;
+        verifiedUserId = null;
         setIdentity("anonymous");
-      } else if (event === "SIGNED_IN") {
+      } else if (event === "SIGNED_IN" && verifiedUserId !== (session?.user.id || null)) {
+        invalidateWorkspaceAuth();
+        verifiedUserId = null;
         setIdentity((current) => current === session?.user.id ? current : null);
         window.setTimeout(() => { if (active) void resolve(); }, 0);
       }
     });
-    const onFocus = () => { void resolve(); };
-    window.addEventListener("focus", onFocus);
+    const unsubscribeFocus = subscribeWorkspaceFocus(() => { void resolve(); });
     return () => {
       active = false;
       subscription.unsubscribe();
-      window.removeEventListener("focus", onFocus);
+      unsubscribeFocus();
     };
   }, [supabase]);
 

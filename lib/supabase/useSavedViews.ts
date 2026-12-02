@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
+import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
 
 export type SavedViewFilters = {
   dateRange: "next30" | "next60" | "next90" | "all";
@@ -46,33 +47,40 @@ export function useSavedViews() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const readVersion = useRef(0);
+  const owner = useRef<string | null>(null);
 
-  const refreshSavedViews = useCallback(async () => {
+  const refreshSavedViews = useCallback(async (background = false) => {
     const version = ++readVersion.current;
     if (!supabase) {
       setViews([]); setStatus("error"); setError("Saved Views is unavailable right now."); return false;
     }
-    setStatus("loading"); setError("");
+    if (!background) setStatus("loading");
+    setError("");
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (version !== readVersion.current) return false;
     if (sessionError) {
-      setViews([]); setStatus("error"); setError("Could not check your account session. Try again."); return false;
+      if (!background) { setViews([]); setStatus("error"); }
+      setError("Could not check your account session. Try again."); return false;
     }
     if (!sessionData.session) {
+      owner.current = null;
       setViews([]); setStatus("anonymous"); return false;
     }
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const { user, error: userError } = await getVerifiedWorkspaceUser(supabase);
     if (version !== readVersion.current) return false;
-    if (userError || !userData.user) {
+    if (userError || !user) {
+      owner.current = null;
       setViews([]); setStatus("anonymous"); return false;
     }
     const { data, error: readError } = await supabase.from("saved_views")
       .select("id,name,filters,search_query,filter_mode,from_date,to_date,event_count,created_at")
-      .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      .eq("user_id", user.id).order("created_at", { ascending: false });
     if (version !== readVersion.current) return false;
     if (readError) {
-      setViews([]); setStatus("error"); setError("Could not load Saved Views. Try again."); return false;
+      if (!background) { setViews([]); setStatus("error"); }
+      setError("Could not load Saved Views. Try again."); return false;
     }
+    owner.current = user.id;
     setViews((data || []).map((row) => {
       const metadata = row.filters && typeof row.filters === "object" && !Array.isArray(row.filters) ? row.filters as Record<string, unknown> : {};
       return {
@@ -91,17 +99,19 @@ export function useSavedViews() {
   useEffect(() => {
     void refreshSavedViews();
     if (!supabase) return;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const accountChanged = event === "SIGNED_IN" && owner.current !== (session?.user.id || null);
+      if (accountChanged || event === "SIGNED_OUT") {
+        invalidateWorkspaceAuth();
         readVersion.current += 1;
+        owner.current = null;
         setViews([]);
         setStatus(event === "SIGNED_OUT" ? "anonymous" : "loading");
-        window.setTimeout(() => { void refreshSavedViews(); }, 0);
+        if (accountChanged) window.setTimeout(() => { void refreshSavedViews(); }, 0);
       }
     });
-    const onFocus = () => { void refreshSavedViews(); };
-    window.addEventListener("focus", onFocus);
-    return () => { subscription.unsubscribe(); window.removeEventListener("focus", onFocus); };
+    const unsubscribeFocus = subscribeWorkspaceFocus(() => { void refreshSavedViews(true); });
+    return () => { subscription.unsubscribe(); unsubscribeFocus(); };
   }, [refreshSavedViews, supabase]);
 
   const currentUserId = useCallback(async () => {

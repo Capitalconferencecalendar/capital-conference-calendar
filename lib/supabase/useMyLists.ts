@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
+import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
 
 export type MyList = { id: string; name: string; eventIds: string[]; createdAt: string };
 type ListsStatus = "loading" | "anonymous" | "ready" | "error";
@@ -13,8 +14,9 @@ export function useMyLists() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const readVersion = useRef(0);
+  const owner = useRef<string | null>(null);
 
-  const refreshLists = useCallback(async () => {
+  const refreshLists = useCallback(async (background = false) => {
     const version = ++readVersion.current;
     if (!supabase) {
       setLists([]);
@@ -22,35 +24,35 @@ export function useMyLists() {
       setError("My Lists is unavailable right now.");
       return false;
     }
-    setStatus("loading");
+    if (!background) setStatus("loading");
     setError("");
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (version !== readVersion.current) return false;
     if (sessionError) {
-      setLists([]);
-      setStatus("error");
+      if (!background) { setLists([]); setStatus("error"); }
       setError("Could not check your account session. Try again.");
       return false;
     }
     if (!sessionData.session) {
+      owner.current = null;
       setLists([]);
       setStatus("anonymous");
       return false;
     }
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const { user, error: userError } = await getVerifiedWorkspaceUser(supabase);
     if (version !== readVersion.current) return false;
-    if (userError || !userData.user) {
+    if (userError || !user) {
+      owner.current = null;
       setLists([]);
       setStatus("anonymous");
       return false;
     }
     const { data: listRows, error: listError } = await supabase.from("lists")
-      .select("id,name,created_at").eq("user_id", userData.user.id)
+      .select("id,name,created_at").eq("user_id", user.id)
       .order("created_at", { ascending: false });
     if (version !== readVersion.current) return false;
     if (listError) {
-      setLists([]);
-      setStatus("error");
+      if (!background) { setLists([]); setStatus("error"); }
       setError("Could not load My Lists. Try again.");
       return false;
     }
@@ -60,8 +62,7 @@ export function useMyLists() {
       : { data: [], error: null };
     if (version !== readVersion.current) return false;
     if (eventsError) {
-      setLists([]);
-      setStatus("error");
+      if (!background) { setLists([]); setStatus("error"); }
       setError("Could not load events in My Lists. Try again.");
       return false;
     }
@@ -71,6 +72,7 @@ export function useMyLists() {
       values.push(row.event_id);
       eventsByList.set(row.list_id, values);
     }
+    owner.current = user.id;
     setLists((listRows || []).map((row) => ({
       id: row.id, name: row.name, createdAt: row.created_at,
       eventIds: eventsByList.get(row.id) || [],
@@ -82,19 +84,21 @@ export function useMyLists() {
   useEffect(() => {
     void refreshLists();
     if (!supabase) return;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const accountChanged = event === "SIGNED_IN" && owner.current !== (session?.user.id || null);
+      if (accountChanged || event === "SIGNED_OUT") {
+        invalidateWorkspaceAuth();
         readVersion.current += 1;
+        owner.current = null;
         setLists([]);
         setStatus(event === "SIGNED_OUT" ? "anonymous" : "loading");
-        window.setTimeout(() => { void refreshLists(); }, 0);
+        if (accountChanged) window.setTimeout(() => { void refreshLists(); }, 0);
       }
     });
-    const onFocus = () => { void refreshLists(); };
-    window.addEventListener("focus", onFocus);
+    const unsubscribeFocus = subscribeWorkspaceFocus(() => { void refreshLists(true); });
     return () => {
       subscription.unsubscribe();
-      window.removeEventListener("focus", onFocus);
+      unsubscribeFocus();
     };
   }, [refreshLists, supabase]);
 
