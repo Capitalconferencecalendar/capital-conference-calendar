@@ -1,32 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useState } from "react";
 
-const betaCards = [
+const problemCards = [
   {
-    title: "Market Intelligence",
-    body: "See capital markets conference activity through an intelligence lens — not scattered lists, emails, and one-off searches.",
+    title: "Fragmented Market Information",
+    body: "Conference information is scattered across organizer websites, emails, industry calendars and personal networks. CCD brings that information into one structured, searchable database.",
     accent: "#38bdf8",
-    icon: "M",
+    icon: "database",
   },
   {
-    title: "Market Signals",
-    body: "Identify early indicators of where investor attention, issuer access, and sector activity are beginning to concentrate.",
+    title: "Market Awareness",
+    body: "Understand where investor attention, issuer access, sector activity and capital markets relationships are concentrating before opportunities pass.",
     accent: "#f59e0b",
-    icon: "S",
+    icon: "radar",
   },
   {
-    title: "Coverage Prioritization",
-    body: "Prioritize the conferences, relationships, and coverage decisions most likely to matter before the calendar fills up.",
+    title: "Strategic Resource Allocation",
+    body: "Make more informed decisions about where to allocate executive time, travel budgets, sponsorship dollars and business development resources.",
     accent: "#60a5fa",
-    icon: "C",
+    icon: "target",
   },
   {
-    title: "Private Beta",
-    body: "Access is being reserved for select market participants who can help evaluate and shape the beta.",
+    title: "Proactive Conference Planning",
+    body: "Move from reactive event discovery to forward-looking planning, with greater visibility into overlapping events, upcoming opportunities and coverage priorities.",
     accent: "#a78bfa",
-    icon: "B",
+    icon: "calendar-plan",
   },
 ];
 
@@ -42,24 +42,30 @@ const audiences = [
   "Institutional Investors",
 ];
 
-const supportItems = [
+const capabilities = [
   {
-    title: "Private Beta",
-    body: "Selective onboarding for early capital markets users.",
-    accent: "#a78bfa",
-    icon: "lock",
-  },
-  {
-    title: "Signal-Driven",
-    body: "Built around attention, access, timing, and opportunity.",
-    accent: "#f59e0b",
-    icon: "signal",
-  },
-  {
-    title: "Institutional Focus",
-    body: "Designed for teams where conference decisions affect coverage and relationships.",
+    title: "Conference Discovery",
+    body: "Search and filter conferences by date, location, organizer, sector, audience, investment focus and access.",
     accent: "#38bdf8",
-    icon: "building",
+    icon: "search",
+  },
+  {
+    title: "Market View",
+    body: "Analyze conference activity, sector concentration, geographic clusters, audience composition and overlapping events.",
+    accent: "#f59e0b",
+    icon: "chart",
+  },
+  {
+    title: "Calendar Integration",
+    body: "Create filtered, live conference calendar feeds for Google, Apple and Outlook, or add individual events directly.",
+    accent: "#60a5fa",
+    icon: "calendar",
+  },
+  {
+    title: "Personal Workspace",
+    body: "In the private beta, build conference schedules, organize event lists, save market views and share selected conferences.",
+    accent: "#a78bfa",
+    icon: "dashboard",
   },
 ];
 
@@ -150,6 +156,12 @@ export default function LandingPageClient() {
       }}
     >
       <style>{`
+        @media (max-width: 850px) {
+          .landing-hero {
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+        }
+
         @media (max-width: 640px) {
           .landing-nav {
             padding: 24px 16px 0 !important;
@@ -232,11 +244,11 @@ export default function LandingPageClient() {
           gap: "18px",
         }}
       >
-        <a href="/" aria-label="Capital Conference Calendar home" style={{ display: "inline-flex", alignItems: "center" }}>
+        <a href="/" aria-label="Capital Conference Database home" style={{ display: "inline-flex", alignItems: "center" }}>
           <img
             className="landing-brand-logo"
             src="/landing-database-logo-white.png"
-            alt="Capital Conference Calendar"
+            alt="Capital Conference Database"
             style={{ height: "126px", width: "auto", display: "block", objectFit: "contain", filter: "drop-shadow(0 10px 22px rgba(0,0,0,0.24))" }}
           />
         </a>
@@ -247,14 +259,14 @@ export default function LandingPageClient() {
         style={{
           maxWidth: "1280px",
           margin: "0 auto",
-          padding: "62px 20px 50px",
-          display: "flex",
-          flexWrap: "wrap",
+          padding: "52px 20px 46px",
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1.55fr) minmax(0, 0.95fr)",
           gap: "30px",
-          alignItems: "center",
+          alignItems: "start",
         }}
       >
-        <div style={{ display: "grid", gap: "21px", minWidth: 0, flex: "1 1 680px" }}>
+        <div style={{ display: "grid", gap: "21px", minWidth: 0 }}>
           <div
             style={{
               color: "#7dd3fc",
@@ -279,18 +291,17 @@ export default function LandingPageClient() {
           >
             Every capital markets conference in one place
           </h1>
-          <p
-            style={{
-              margin: 0,
-              color: "#c7d8ee",
-              fontSize: "clamp(17px, 1.7vw, 21px)",
-              lineHeight: 1.5,
-              maxWidth: "820px",
-              fontWeight: 400,
-            }}
-          >
-            Capital Conference Calendar is running a private beta for select market participants across investor relations, banking, public and private company leadership, conference organization, and capital markets services. The platform turns capital markets conferences into a cohesive intelligence layer — helping decision-makers plan coverage, identify early market signals, understand where attention is building, and make better decisions around relationships, capital access, and investment strategy.
-          </p>
+          <div style={{ display: "grid", gap: "14px", maxWidth: "820px" }}>
+            <p style={{ margin: 0, color: "#e0edfb", fontSize: "18px", lineHeight: 1.5, fontWeight: 650 }}>
+              Capital Conference Database is a centralized conference intelligence and planning platform built for capital markets professionals.
+            </p>
+            <p style={{ margin: 0, color: "#c7d8ee", fontSize: "16px", lineHeight: 1.6 }}>
+              Discover conferences across investment banking, investor relations, public and private markets, institutional investing and industry sectors. Understand where market activity is concentrating, identify relevant opportunities, prioritize conference coverage and integrate events directly into your existing calendar workflow.
+            </p>
+            <p style={{ margin: 0, color: "#c7d8ee", fontSize: "15px", lineHeight: 1.5, fontWeight: 650 }}>
+              Built to turn fragmented conference information into actionable market intelligence.
+            </p>
+          </div>
           <div style={{ display: "grid", gap: "10px", justifyItems: "start" }}>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
               <button
@@ -340,7 +351,7 @@ export default function LandingPageClient() {
               </a>
             </div>
             <div style={{ color: "#9fb5cf", fontSize: "13px", fontWeight: 750 }}>
-              Limited beta access. We&apos;re selectively onboarding early users.
+              Limited beta access. We are selectively onboarding capital markets professionals.
             </div>
           </div>
         </div>
@@ -349,15 +360,14 @@ export default function LandingPageClient() {
           style={{
             display: "grid",
             gap: "10px",
-            alignSelf: "center",
-            flex: "0 1 360px",
+            alignSelf: "start",
             width: "100%",
           }}
         >
           <div style={{ color: "#8fbfff", fontSize: "10px", fontWeight: 950, letterSpacing: "0.16em", textTransform: "uppercase", paddingLeft: "2px" }}>
-            Beta Signal Layer
+            Platform Capabilities
           </div>
-          {supportItems.map((item) => (
+          {capabilities.map((item) => (
             <div
               key={item.title}
               style={{
@@ -381,7 +391,7 @@ export default function LandingPageClient() {
                   boxShadow: `0 0 24px ${item.accent}38`,
                 }}
               >
-                <SupportIcon icon={item.icon} />
+                <LandingIcon icon={item.icon} />
               </div>
               <div>
                 <div style={{ color: item.accent, fontSize: "10.5px", fontWeight: 950, letterSpacing: "0.14em", textTransform: "uppercase" }}>
@@ -398,7 +408,7 @@ export default function LandingPageClient() {
 
       <section style={{ maxWidth: "1180px", margin: "0 auto", padding: "0 20px 48px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
-          {betaCards.map((card) => (
+          {problemCards.map((card) => (
             <div
               key={card.title}
               style={{
@@ -424,13 +434,11 @@ export default function LandingPageClient() {
                   color: "#061422",
                   background: card.accent,
                   boxShadow: `0 0 28px ${card.accent}42`,
-                  fontSize: "13px",
-                  fontWeight: 950,
                 }}
               >
-                {card.icon}
+                <LandingIcon icon={card.icon} />
               </div>
-              <div style={{ color: "#ffffff", fontSize: "20px", fontWeight: 950 }}>{card.title}</div>
+              <div style={{ color: "#ffffff", fontSize: "18px", lineHeight: 1.2, fontWeight: 950 }}>{card.title}</div>
               <div style={{ color: "#a9bdd6", fontSize: "14px", lineHeight: 1.55 }}>
                 {card.body}
               </div>
@@ -451,10 +459,10 @@ export default function LandingPageClient() {
       >
         <div>
           <div style={{ color: "#7dd3fc", fontSize: "12px", fontWeight: 950, letterSpacing: "0.16em", textTransform: "uppercase" }}>
-            Private Beta Participants
+            Built for Capital Markets Professionals
           </div>
           <h2 style={{ margin: "10px 0 0", color: "#c7d8ee", fontSize: "clamp(17px, 1.7vw, 21px)", lineHeight: 1.5, fontWeight: 400, maxWidth: "1080px" }}>
-            Private beta access is being reserved for market participants who can help evaluate how conference intelligence supports capital access, coverage planning, relationship strategy, and market signal identification.
+            For teams making decisions about capital access, conference coverage, relationships and market opportunities.
           </h2>
         </div>
         <div className="landing-audience-list" style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
@@ -535,7 +543,7 @@ export default function LandingPageClient() {
               }}
             >
               <div style={{ color: "#ffffff", fontSize: "22px", fontWeight: 950, marginBottom: "10px" }}>
-                Thank you for your interest in Capital Conference Calendar.
+                Thank you for your interest in Capital Conference Database.
               </div>
               <p style={{ margin: 0, color: "#bbf7d0", fontSize: "15px", lineHeight: 1.55 }}>
                 We&apos;ll review your request and reach out if we think there is a good fit for beta testing.
@@ -607,7 +615,7 @@ export default function LandingPageClient() {
             fontSize: "13px",
           }}
         >
-          <strong style={{ color: "#dbeafe" }}>Capital Conference Calendar</strong>
+          <strong style={{ color: "#dbeafe" }}>Capital Conference Database</strong>
           <a href="#request-access" style={footerLinkStyle}>Request Beta Access</a>
         </div>
       </footer>
@@ -863,35 +871,21 @@ function LandingInput({
   );
 }
 
-function SupportIcon({ icon }: { icon: string }) {
-  if (icon === "lock") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="5" y="10" width="14" height="10" rx="2" />
-        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-      </svg>
-    );
-  }
-
-  if (icon === "signal") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 18h2" />
-        <path d="M9 18h2v-5H9z" />
-        <path d="M15 18h2V8h-2z" />
-        <path d="M20 18h0" />
-      </svg>
-    );
-  }
+function LandingIcon({ icon }: { icon: string }) {
+  const paths: Record<string, ReactNode> = {
+    search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
+    chart: <><path d="M3 20h18" /><rect x="5" y="11" width="3" height="7" rx=".5" /><rect x="11" y="7" width="3" height="11" rx=".5" /><rect x="17" y="3" width="3" height="15" rx=".5" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M8 14h3M8 17h3" /></>,
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="5" rx="1" /><rect x="13" y="10" width="8" height="11" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /></>,
+    database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
+    radar: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="m12 12 6-6M12 3v2M3 12h2" /></>,
+    target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+    "calendar-plan": <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18m5 6 2 2 4-5" /></>,
+  };
 
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 20h16" />
-      <path d="M6 20V6l6-3 6 3v14" />
-      <path d="M9 9h1" />
-      <path d="M14 9h1" />
-      <path d="M9 13h1" />
-      <path d="M14 13h1" />
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {paths[icon]}
     </svg>
   );
 }
