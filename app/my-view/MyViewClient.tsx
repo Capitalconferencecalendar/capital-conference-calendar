@@ -522,8 +522,7 @@ export default function MyViewClient() {
           <div className={styles.heroCopy}>
             <div className={styles.eyebrow}>Personal Conference Workspace</div>
             <h1 className={styles.heading}>Your Conference Workspace</h1>
-            <p className={styles.intro}>Keep the conferences that matter to you organized in one place.</p>
-            <p className={styles.supporting}>Build your schedule, create focused event lists, and return to saved market views as your conference plans and priorities evolve.</p>
+            <p className={styles.intro}>Manage your conference schedule, event lists and saved market views in one place.</p>
           </div>
         </header>
         <div className={styles.snapshot} aria-label="Personal Schedule Snapshot">
@@ -533,7 +532,7 @@ export default function MyViewClient() {
                 <div className={styles.snapshotItem} key={label}>
                   <span className={styles.snapshotIcon} style={{ color: accent }}><SnapshotIcon kind={icon} /></span>
                   <span className={styles.snapshotLabel}>{label}</span>
-                  <strong className={styles.snapshotValue} title={value}>{value}</strong>
+                  <strong className={index === 0 && label !== "Next Event" ? `${styles.snapshotValue} ${styles.snapshotValueNumeric}` : styles.snapshotValue} title={value}>{value}</strong>
                 </div>
               ))}
             </div>
