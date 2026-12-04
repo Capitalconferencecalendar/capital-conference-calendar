@@ -13,7 +13,7 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
-import { scheduleIntelligenceGroups } from "../../lib/scheduleIntelligencePresentation";
+import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/scheduleIntelligencePresentation";
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
@@ -37,6 +37,38 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
   { key: "presenting", label: "Presenting", matches: (entry) => entry.isPresenting },
   { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
 ];
+
+type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting";
+
+function featureIconKind(value: string): IntelligenceIconKind {
+  if (/presentation/i.test(value)) return "presentation";
+  if (/panel|education/i.test(value)) return "panels";
+  if (/network|reception/i.test(value)) return "network";
+  if (/exhibition|trade show/i.test(value)) return "exhibition";
+  if (/meeting|1x1/i.test(value)) return "meeting";
+  return "feature";
+}
+
+function IntelligenceIcon({ kind }: { kind: IntelligenceIconKind }) {
+  const paths = {
+    analytics: <><path d="M3 17l5-5 4 3 7-8"/><path d="M3 21h18"/></>,
+    radar: <><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 12l5-5"/></>,
+    layers: <><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
+    signal: <><path d="M3 17h4l3-10 4 13 3-7h4"/></>,
+    users: <><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 5"/></>,
+    feature: <><circle cx="12" cy="12" r="7"/><path d="M12 8v4l3 2"/></>,
+    presentation: <><path d="M3 4h18v12H3zM8 20l4-4 4 4M8 9h8M8 12h5"/></>,
+    panels: <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></>,
+    network: <><circle cx="5" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="m7 11 10-3M7 13l10 3"/></>,
+    exhibition: <><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M8 9h1M15 9h1M8 12h1M15 12h1"/></>,
+    meeting: <><circle cx="7" cy="8" r="2"/><circle cx="17" cy="8" r="2"/><path d="M2 19v-2a5 5 0 0 1 10 0v2M12 19v-2a5 5 0 0 1 10 0v2"/></>,
+  };
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>;
+}
+
+function timelineDayLabel(value: string) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "2-digit" }).format(new Date(`${value}T00:00:00Z`));
+}
 
 function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel, visibleSection = "all" }: {
   value: ScheduleParticipation; onChange: (value: ScheduleParticipation) => void;
@@ -579,7 +611,8 @@ export default function MyViewClient() {
                 const entry = scheduleEntriesById.get(id);
                 const expanded = expandedScheduleIds.has(id);
                 const overlaps = overlapsById.get(id) || [];
-                const intelligence = event ? scheduleIntelligenceGroups(event) : null;
+                const intelligence = event ? scheduleIntelligenceDetails(event) : null;
+                const timeline = event && overlaps.length ? scheduleOverlapTimeline(event, overlaps) : null;
                 const dateParts = scheduleDateLabel(event?.startDate || "", event?.endDate || "").split(" · ");
                 const participation = [
                   entry?.attendanceScope === "self" ? { label: "I'm attending", className: styles.planSelf } : entry?.attendanceScope === "team" ? { label: "Team attending", className: styles.planTeam } : null,
@@ -634,21 +667,28 @@ export default function MyViewClient() {
                   {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceHeader}>
-                        <h2>Event Intelligence</h2>
-                        <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Open Full Event Profile →</Link>
+                        <h2><IntelligenceIcon kind="analytics" /> Event Intelligence</h2>
+                        <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Full Event Profile →</Link>
                       </div>
-                      {event.cccInsight ? <div className={styles.intelligenceInsight}><h3>CCC Insight</h3><p>{event.cccInsight}</p></div> : null}
-                      {intelligence && (intelligence.character.length || intelligence.signals.length || intelligence.audienceAccess.length) ? <div className={styles.intelligenceGroups}>
-                        {intelligence.character.length ? <div className={styles.intelligenceGroup}><h3>Event Character</h3><div className={styles.signalTags}>{intelligence.character.map((value) => <span key={value}>{value}</span>)}</div></div> : null}
-                        {intelligence.signals.length ? <div className={styles.intelligenceGroup}><h3>Market Signals</h3><div className={styles.signalTags}>{intelligence.signals.map((value) => <span key={value}>{value}</span>)}</div></div> : null}
-                        {intelligence.audienceAccess.length ? <div className={styles.intelligenceGroup}><h3>Audience &amp; Access</h3><div className={styles.signalTags}>{intelligence.audienceAccess.map((value) => <span key={value}>{value}</span>)}</div></div> : null}
+                      {intelligence?.insight ? <div className={styles.intelligenceInsight}><h3><IntelligenceIcon kind="radar" /> CCD Insight</h3><p>{intelligence.insight}</p></div> : null}
+                      {intelligence && (intelligence.character.length || intelligence.signals.length || intelligence.audience.length || intelligence.access.length) ? <div className={styles.intelligenceGroups}>
+                        {intelligence.character.length ? <div className={`${styles.intelligenceGroup} ${styles.characterPanel}`}><h3><IntelligenceIcon kind="layers" /> Event Character</h3><dl>{intelligence.character.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ")}</dd></div>)}</dl></div> : null}
+                        {intelligence.signals.length ? <div className={`${styles.intelligenceGroup} ${styles.signalsPanel}`}><h3><IntelligenceIcon kind="signal" /> Market Signals</h3><ul className={styles.featureList}>{intelligence.signals.map((value) => <li key={value}><IntelligenceIcon kind={featureIconKind(value)} /><span>{value}</span></li>)}</ul></div> : null}
+                        {intelligence.audience.length || intelligence.access.length ? <div className={`${styles.intelligenceGroup} ${styles.audiencePanel}`}><h3><IntelligenceIcon kind="users" /> Audience &amp; Access</h3><dl>{intelligence.audience.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ")}</dd></div>)}{intelligence.access.length ? <div className={styles.intelligenceField}><dt>Access Model</dt><dd className={styles.accessValues}>{intelligence.access.map((value) => <span className={/open registration/i.test(value) ? styles.accessOpen : /invitation only/i.test(value) ? styles.accessInvite : /professional|qualified/i.test(value) ? styles.accessQualified : styles.accessNeutral} key={value}>{value}</span>)}</dd></div> : null}</dl></div> : null}
                       </div> : null}
-                      {overlaps.length ? <div className={styles.intelligenceContext}>
-                        <h3>Schedule Context</h3>
-                        <p>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"} in this window</p>
-                        <details className={styles.overlapDetails}><summary>View Overlapping Events →</summary><ul>{overlaps.map((other) => <li key={other.id}>{other.title} · {dateLabel(other.startDate)}</li>)}</ul></details>
-                      </div> : null}
-                      {!event.cccInsight && !intelligence?.character.length && !intelligence?.signals.length && !intelligence?.audienceAccess.length && !overlaps.length ? <p className={styles.intelligenceUnavailable}>Additional intelligence is not available for this event.</p> : null}
+                      {overlaps.length ? <div className={styles.intelligenceContext}><details className={styles.overlapDetails}>
+                        <summary><span className={styles.contextHeading}>Schedule Context</span><span>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</span><span className={styles.contextAction}>View Overlapping Events <span aria-hidden="true">▾</span></span></summary>
+                        {timeline?.days.length ? <div className={styles.timelineVisual}>
+                          <div className={styles.timelineGrid} style={{ gridTemplateColumns: `minmax(145px, 1.6fr) repeat(${timeline.days.length}, minmax(27px, 1fr))` }}>
+                            <span className={styles.timelineCorner} />{timeline.days.map((day) => <span className={styles.timelineDay} key={day}>{timelineDayLabel(day)}</span>)}
+                            {timeline.rows.map(({ event: rowEvent, start, end, offset, span }, index) => <div className={styles.timelineRow} key={rowEvent.id} style={{ gridColumn: `1 / -1`, gridTemplateColumns: `subgrid` }}>
+                              <span className={styles.timelineEventLabel}>{index === 0 ? <strong>{rowEvent.title}</strong> : <Link href={`/discovery?schedule=1&eventId=${encodeURIComponent(rowEvent.id)}`}>{rowEvent.title}</Link>}{rowEvent.city ? <small>{[rowEvent.city, rowEvent.state || rowEvent.country].filter(Boolean).join(", ")}</small> : null}</span>
+                              <span className={`${styles.timelineBar} ${index === 0 ? styles.timelineCurrent : styles.timelineOverlap}`} style={{ gridColumn: `${offset + 2} / span ${span}` }} title={`${timelineDayLabel(new Date(start).toISOString().slice(0, 10))}${start === end ? "" : `–${timelineDayLabel(new Date(end).toISOString().slice(0, 10))}`}`} />
+                            </div>)}
+                          </div>
+                        </div> : null}
+                        <ul className={styles.timelineList}>{overlaps.map((other) => <li key={other.id}><Link href={`/discovery?schedule=1&eventId=${encodeURIComponent(other.id)}`}>{other.title}</Link><span>{timelineDayLabel(other.startDate)}{other.endDate && other.endDate !== other.startDate ? `–${timelineDayLabel(other.endDate)}` : ""}{other.city ? ` · ${[other.city, other.state || other.country].filter(Boolean).join(", ")}` : ""}</span></li>)}</ul>
+                      </details></div> : null}
                     </div> : <div className={styles.state}>Conference intelligence is unavailable while this event is outside the current approved index.</div>}
                   </div> : null}
                 </div>;

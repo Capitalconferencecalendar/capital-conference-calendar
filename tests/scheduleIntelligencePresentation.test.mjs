@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scheduleIntelligenceGroups } from "../lib/scheduleIntelligencePresentation.ts";
+import { scheduleIntelligenceDetails, scheduleIntelligenceGroups, scheduleOverlapTimeline } from "../lib/scheduleIntelligencePresentation.ts";
 
 test("schedule intelligence groups only source-backed classifications by meaning", () => {
   const groups = scheduleIntelligenceGroups({
@@ -35,4 +35,43 @@ test("sparse records omit empty intelligence groups", () => {
     character: ["Professional / Association Conference"], signals: [], audienceAccess: [],
   });
   assert.deepEqual(scheduleIntelligenceGroups({}), { character: [], signals: [], audienceAccess: [] });
+});
+
+test("expanded intelligence uses current event fields without generic filler", () => {
+  const details = scheduleIntelligenceDetails({
+    conferenceType: "Investment Conference",
+    industry: "Multi-Sector / Generalist",
+    investmentFocus: "Public Equities",
+    eventFeatures: "Company Presentations, Panels / Education, 1x1 Meetings",
+    targetAudience: "Investors",
+    companyParticipants: "Public Company Executives",
+    accessModel: "Invitation Only",
+    cccInsight: "Available event context points to investor relevance and structured access.",
+  });
+  assert.deepEqual(details.character.map((field) => field.label), ["Conference Type", "Industry", "Investment Focus"]);
+  assert.deepEqual(details.signals, ["Company Presentations", "Panels / Education", "1x1 Meetings"]);
+  assert.deepEqual(details.audience.map((field) => field.label), ["Target Audience", "Company Participants"]);
+  assert.deepEqual(details.access, ["Invitation Only"]);
+  assert.match(details.insight, /Investment Conference/);
+  assert.match(details.insight, /Company Presentations/);
+  assert.doesNotMatch(details.insight, /Available event context/);
+});
+
+test("expanded intelligence preserves specific source insight and omits unsupported fields", () => {
+  const details = scheduleIntelligenceDetails({ conferenceType: "Professional / Association Conference", cccInsight: "Source-backed event overview." });
+  assert.equal(details.insight, "Source-backed event overview.");
+  assert.deepEqual(details.character, [{ label: "Conference Type", values: ["Professional / Association Conference"] }]);
+  assert.deepEqual(details.signals, []);
+  assert.deepEqual(details.audience, []);
+  assert.deepEqual(details.access, []);
+  assert.equal(scheduleIntelligenceDetails({}).insight, null);
+});
+
+test("overlap timeline uses inclusive UTC dates across months and single-day rows", () => {
+  const current = { id: "a", title: "Current", startDate: "2026-11-30", endDate: "2026-12-02", city: "New York" };
+  const overlap = { id: "b", title: "Overlap", startDate: "2026-12-01", endDate: "2026-12-01", city: "Boston" };
+  const timeline = scheduleOverlapTimeline(current, [overlap]);
+  assert.deepEqual(timeline.days, ["2026-11-30", "2026-12-01", "2026-12-02"]);
+  assert.deepEqual(timeline.rows.map(({ offset, span }) => ({ offset, span })), [{ offset: 0, span: 3 }, { offset: 1, span: 1 }]);
+  assert.equal(scheduleOverlapTimeline({ ...current, startDate: "2026-02-30" }, []), null);
 });
