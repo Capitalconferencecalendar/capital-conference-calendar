@@ -159,13 +159,14 @@ function mostCommonScheduledValue(events: DiscoveryEvent[], field: "conferenceTy
   return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))[0]?.label || "—";
 }
 
-type SnapshotIconKind = "schedule" | "lists" | "views" | "next" | "city" | "category" | "audience" | "sector";
+type SnapshotIconKind = "schedule" | "lists" | "views" | "bookmark" | "next" | "city" | "category" | "audience" | "sector";
 
 function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   const common = { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   if (kind === "schedule") return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M8 15h3M14 15h2" /></svg>;
   if (kind === "lists") return <svg {...common}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>;
   if (kind === "views") return <svg {...common}><path d="M5 3h10l4 4v14H5zM15 3v5h4M9 13h6M9 17h4" /></svg>;
+  if (kind === "bookmark") return <svg {...common}><path d="M5 3h14v18l-7-4-7 4V3Z" /></svg>;
   if (kind === "next") return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
   if (kind === "city") return <svg {...common}><path d="M12 22s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" /><circle cx="12" cy="11" r="2.8" /></svg>;
   if (kind === "category") return <svg {...common}><path d="M3 3v18h18M7 15v3M12 10v8M17 6v12" /></svg>;
@@ -173,12 +174,14 @@ function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   return <svg {...common}><path d="M4 20V9M10 20V4M16 20v-8M22 20v-5M2 20h22" /></svg>;
 }
 
-function Section({ id, title, count, open, onToggle, children, className }: { id: string; title: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode; className?: string }) {
+function Section({ id, title, description, icon, tone, count, open, onToggle, children, className }: { id: string; title: string; description: string; icon: SnapshotIconKind; tone: "blue" | "teal" | "purple"; count: string; open: boolean; onToggle: () => void; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} className={`${styles.section} ${className || ""}`}>
+    <section id={id} className={`${styles.section} ${className || ""}`} data-tone={tone}>
       <button className={styles.sectionHead} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
-        <span className={styles.sectionName}>{title}</span>
-        <span className={styles.sectionCount}>{count} {open ? "▾" : "▸"}</span>
+        <span className={styles.sectionIcon}><SnapshotIcon kind={icon} /></span>
+        <span className={styles.sectionText}><span className={styles.sectionName}>{title}</span><span className={styles.sectionDescription}>{description}</span></span>
+        <span className={styles.sectionCount}>{count}</span>
+        <span className={styles.sectionChevron} aria-hidden="true">›</span>
       </button>
       {open ? <div id={`${id}-content`} className={styles.sectionBody}>{children}</div> : null}
     </section>
@@ -575,7 +578,7 @@ export default function MyViewClient() {
         </div>
         {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
 
-        <Section id="my-schedule" className={styles.scheduleSection} title="My Schedule" count={countLabel(scheduleStatus, eventIds.length, eventIds.length === 1 ? "event" : "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
+        <Section id="my-schedule" className={styles.scheduleSection} title="My Schedule" description="Manage your planned conference attendance and participation." icon="schedule" tone="blue" count={countLabel(scheduleStatus, eventIds.length, eventIds.length === 1 ? "event" : "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleToolbar}>
             <div className={styles.displayMode} role="group" aria-label="Schedule display">
               <button type="button" aria-pressed={scheduleDisplay === "compact"} onClick={() => setScheduleDisplay("compact")}>Compact</button>
@@ -703,7 +706,7 @@ export default function MyViewClient() {
           {participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
         </Section>
 
-        <Section id="my-lists" title="My Saved Lists" count={countLabel(listsStatus, lists.length, "lists")} open={listsOpen} onToggle={() => setListsOpen((value) => !value)}>
+        <Section id="my-lists" title="My Saved Lists" description="Track, research and evaluate conferences of interest." icon="lists" tone="teal" count={countLabel(listsStatus, lists.length, "lists")} open={listsOpen} onToggle={() => setListsOpen((value) => !value)}>
           {listsStatus === "loading" ? <div className={styles.state}>Loading your lists...</div> :
             listsStatus === "error" ? <div className={styles.state}>{listsError}<button className={styles.retry} type="button" onClick={() => void refreshLists()}>Retry</button></div> :
             listsStatus === "ready" && !lists.length ? <div className={styles.state}>No saved lists yet. <Link href="/discovery">Select events in Discovery</Link> to create one.</div> :
@@ -739,7 +742,7 @@ export default function MyViewClient() {
             </div>) : null}
         </Section>
 
-        <Section id="my-market-views" title="My Market Views" count={countLabel(viewsStatus, views.length, "views")} open={viewsOpen} onToggle={() => setViewsOpen((value) => !value)}>
+        <Section id="my-market-views" title="My Market Views" description="Return to your saved conference searches and market filters." icon="bookmark" tone="purple" count={countLabel(viewsStatus, views.length, "views")} open={viewsOpen} onToggle={() => setViewsOpen((value) => !value)}>
           {viewsStatus === "loading" ? <div className={styles.state}>Loading saved views...</div> :
             viewsStatus === "error" ? <div className={styles.state}>{viewsError}<button className={styles.retry} type="button" onClick={() => void refreshSavedViews()}>Retry</button></div> :
             viewsStatus === "ready" && !views.length ? <div className={styles.state}>No saved views yet. <Link href="/market-view">Open Market View</Link> to save one.</div> :
