@@ -58,7 +58,7 @@
 .scheduleFilters button:hover, .scheduleFilters button:focus-visible { border-bottom-color: #59cdf3; color: #fff; }
 .scheduleMonth { min-width: 0; container-type: inline-size; }
 .compactScheduleGrid { min-width: 0; container-type: inline-size; }
-.scheduleColumnHead.compactColumnHead, .compactItem .scheduleSummary { grid-template-columns: 24px 90px minmax(170px,2.4fr) minmax(95px,.8fr) minmax(117px,1.1fr) minmax(110px,1fr) 22px; column-gap: 6px; }
+.scheduleColumnHead.compactColumnHead, .compactItem .scheduleSummary { grid-template-columns: 24px 90px minmax(170px,2.4fr) minmax(95px,.8fr) minmax(164px,1.3fr) minmax(132px,1fr) 22px; column-gap: 6px; }
 .scheduleColumnHead.compactColumnHead { padding: 8px; background: rgba(33,79,105,.25); border-top: 1px solid rgba(89,205,243,.13); font-size: 11px; white-space: nowrap; }
 .scheduleColumnHead.compactColumnHead > span:nth-child(4), .compactItem .scheduleSummary > :nth-child(4) { border-left: 0; margin-left: 0; padding-left: 0; }
 .scheduleColumnHead.compactColumnHead > span:nth-child(3), .scheduleColumnHead.compactColumnHead > span:nth-child(5), .compactItem .scheduleSummary > :nth-child(3), .compactItem .scheduleSummary > :nth-child(5) { border-left: 1px solid rgba(89,205,243,.1); padding-left: 7px; }
@@ -76,11 +76,10 @@
 .compactItem .scheduleIdentity .rowTitle { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.18; font-weight: 700; }
 .compactItem .scheduleIdentity .rowMeta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 3px; font-size: 11.5px; }
 .compactItem .scheduleLocation { font-size: 12.5px; }
-.compactItem .planningCell { flex-wrap: nowrap; align-items: center; overflow: hidden; }
-.compactItem .planningPill { flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
-.compactItem .planningPill, .compactItem .compactMore { font-size: 10px; }
+.compactItem .planningCell { align-items: center; overflow: visible; }
+.compactItem .planningCell:hover, .compactItem .planningCell:focus-within { position: relative; z-index: 2; }
+.compactPlanningMarks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .compactItem .scheduleDateCell strong { font-size: 12px; }
-.compactMore { flex: none; color: #9bb2c0; font-size: 11px; font-weight: 700; }
 .compactDetailsLabel { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .compactItem .expandRow { justify-content: center; width: 24px; height: 26px; align-items: center; }
 .compactItem .expandChevron { font-size: 17px; }
@@ -203,12 +202,6 @@
 .choiceChip { min-height: 24px; border: 1px solid rgba(147,197,253,.2); border-radius: 4px; padding: 3px 7px; background: rgba(5,20,35,.74); color: #b4cadb; font: inherit; font-size: 10px; line-height: 1.2; font-weight: 750; cursor: pointer; white-space: nowrap; }
 .choiceChip:hover, .choiceChip:focus-visible { color: #fff; border-color: var(--choice-accent); }
 .choiceSelected { color: var(--choice-accent); border-color: var(--choice-accent); background: var(--choice-background); }
-.choiceSelf { --choice-accent: #78d7ee; --choice-background: rgba(22,86,110,.35); }
-.choiceTeam { --choice-accent: #91b7ff; --choice-background: rgba(50,91,165,.32); }
-.choiceSponsoring { --choice-accent: #f2c46b; --choice-background: rgba(138,96,28,.28); }
-.choicePresenting { --choice-accent: #c4a5f6; --choice-background: rgba(100,64,155,.27); }
-.choiceMeetings { --choice-accent: #80dfcc; --choice-background: rgba(24,111,94,.28); }
-.choiceMeeting { --choice-accent: #93c5fd; --choice-background: rgba(38,80,133,.28); }
 .editorActions { display: flex; justify-content: flex-end; gap: 12px; }
 .editorActions button { border: 1px solid rgba(125,211,252,.28); border-radius: 4px; padding: 6px 12px; background: rgba(13,51,75,.8); color: #dbeafa; font-size: 12px; font-weight: 800; cursor: pointer; }
 .compactEditor .editorActions { grid-column: 1 / -1; gap: 7px; }
@@ -231,7 +224,7 @@
 @media (max-width: 1280px) {
   .compactEditor { grid-template-columns: minmax(0,1fr); }
 }
-@container (max-width: 690px) {
+@container (max-width: 750px) {
   .scheduleGroupHead, .scheduleColumnHead { display: none; }
   .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
   .compactItem .scheduleSummary { grid-template-columns: repeat(2,minmax(0,1fr)); min-height: 0; align-items: start; }

@@ -6,7 +6,9 @@ import ControlPanel from "../components/platform/ControlPanel";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
-import { useEventSchedule, type ScheduleParticipation, type ScheduleTargetAudience } from "../../lib/supabase/useEventSchedule";
+import { useEventSchedule, type ScheduleParticipation } from "../../lib/supabase/useEventSchedule";
+import { audienceMarks, participationMarks, selectedAudienceMarks, selectedParticipationMarks } from "../../lib/schedulePlanningMarks";
+import { PlanningGlyph, PlanningMark, planningTone } from "../components/platform/SchedulePlanningMark";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
@@ -23,12 +25,6 @@ type PlanningSection = "attendance" | "audience";
 const blankParticipation: ScheduleParticipation = {
   isSelfAttending: false, isTeamAttending: false, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
 };
-const meetingAudiences: { value: ScheduleTargetAudience; label: string }[] = [
-  { value: "public_companies", label: "Public Companies" },
-  { value: "private_companies", label: "Private Companies" },
-  { value: "investors", label: "Investors" },
-  { value: "service_providers", label: "Service Providers" },
-];
 const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: ScheduleParticipation) => boolean }[] = [
   { key: "all", label: "All", matches: () => true },
   { key: "self", label: "I'm attending", matches: (entry) => entry.isSelfAttending },
@@ -37,6 +33,14 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
   { key: "presenting", label: "Presenting", matches: (entry) => entry.isPresenting },
   { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
 ];
+const detailedParticipationStyles = {
+  isSelfAttending: styles.planSelf, isTeamAttending: styles.planTeam, isSponsoring: styles.planSponsoring,
+  isPresenting: styles.planPresenting, isTakingMeetings: styles.planMeetings,
+};
+const detailedAudienceStyles = {
+  public_companies: styles.audiencePublic, private_companies: styles.audiencePrivate,
+  investors: styles.audienceInvestors, service_providers: styles.audienceServices,
+};
 
 type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting";
 
@@ -75,23 +79,20 @@ function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submit
     <div className={styles.compactField} role="group" aria-label="Who's attending">
       <div className={styles.compactLegend}>Who&apos;s attending</div>
       <div className={styles.participationChoices}>
-        <button ref={participationFocus} type="button" className={`${styles.choiceChip} ${styles.choiceSelf} ${value.isSelfAttending ? styles.choiceSelected : ""}`} aria-pressed={value.isSelfAttending} onClick={() => onChange({ ...value, isSelfAttending: !value.isSelfAttending })}>I&apos;m attending</button>
-        <button type="button" className={`${styles.choiceChip} ${styles.choiceTeam} ${value.isTeamAttending ? styles.choiceSelected : ""}`} aria-pressed={value.isTeamAttending} onClick={() => onChange({ ...value, isTeamAttending: !value.isTeamAttending })}>Team attending</button>
+        {participationMarks.slice(0, 2).map(({ key, label, tone }, index) => <button key={key} ref={index === 0 ? participationFocus : undefined} type="button" className={`${styles.choiceChip} ${planningTone(tone)} ${value[key] ? styles.choiceSelected : ""}`} aria-pressed={value[key]} onClick={() => onChange({ ...value, [key]: !value[key] })}>{label}</button>)}
       </div>
     </div>
     <div className={styles.compactField} role="group" aria-label="Participation">
       <div className={styles.compactLegend}>Participation</div>
       <div className={styles.participationChoices}>
-        <button type="button" className={`${styles.choiceChip} ${styles.choiceSponsoring} ${value.isSponsoring ? styles.choiceSelected : ""}`} aria-pressed={value.isSponsoring} onClick={() => onChange({ ...value, isSponsoring: !value.isSponsoring })}>Sponsoring</button>
-        <button type="button" className={`${styles.choiceChip} ${styles.choicePresenting} ${value.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={value.isPresenting} onClick={() => onChange({ ...value, isPresenting: !value.isPresenting })}>Presenting</button>
-        <button type="button" className={`${styles.choiceChip} ${styles.choiceMeetings} ${value.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={value.isTakingMeetings} onClick={() => onChange({ ...value, isTakingMeetings: !value.isTakingMeetings })}>Taking meetings</button>
+        {participationMarks.slice(2).map(({ key, label, tone }) => <button key={key} type="button" className={`${styles.choiceChip} ${planningTone(tone)} ${value[key] ? styles.choiceSelected : ""}`} aria-pressed={value[key]} onClick={() => onChange({ ...value, [key]: !value[key] })}>{label}</button>)}
       </div>
     </div>
     <div className={`${styles.compactField} ${styles.meetingField}`} role="group" aria-label="Looking to meet">
       <div className={styles.compactLegend}>Looking to meet</div>
       <div className={styles.participationChoices}>
-        {meetingAudiences.map(({ value: audience, label }) => <button key={audience} type="button"
-          className={`${styles.choiceChip} ${styles.choiceMeeting} ${value.targetAudiences.includes(audience) ? styles.choiceSelected : ""}`}
+        {audienceMarks.map(({ value: audience, label, tone }) => <button key={audience} type="button"
+          className={`${styles.choiceChip} ${planningTone(tone)} ${value.targetAudiences.includes(audience) ? styles.choiceSelected : ""}`}
           aria-pressed={value.targetAudiences.includes(audience)}
           onClick={() => onChange({ ...value, targetAudiences: value.targetAudiences.includes(audience)
             ? value.targetAudiences.filter((item) => item !== audience) : [...value.targetAudiences, audience] })}>{label}</button>)}
@@ -614,17 +615,8 @@ export default function MyViewClient() {
                 const intelligence = event ? scheduleIntelligenceDetails(event) : null;
                 const timeline = event && overlaps.length ? scheduleOverlapTimeline(event, overlaps) : null;
                 const dateParts = scheduleDateLabel(event?.startDate || "", event?.endDate || "").split(" · ");
-                const participation = [
-                  entry?.isSelfAttending ? { label: "I'm attending", className: styles.planSelf } : null,
-                  entry?.isTeamAttending ? { label: "Team attending", className: styles.planTeam } : null,
-                  entry?.isSponsoring ? { label: "Sponsoring", className: styles.planSponsoring } : null,
-                  entry?.isPresenting ? { label: "Presenting", className: styles.planPresenting } : null,
-                  entry?.isTakingMeetings ? { label: "Taking meetings", className: styles.planMeetings } : null,
-                ].filter((value): value is { label: string; className: string } => value !== null);
-                const audiences = meetingAudiences.filter(({ value }) => entry?.targetAudiences.includes(value)).map(({ value, label }) => ({
-                  label: value === "public_companies" ? "Public Cos" : value === "private_companies" ? "Private Cos" : label,
-                  className: value === "public_companies" ? styles.audiencePublic : value === "private_companies" ? styles.audiencePrivate : value === "investors" ? styles.audienceInvestors : styles.audienceServices,
-                }));
+                const participation = selectedParticipationMarks(entry);
+                const audiences = selectedAudienceMarks(entry);
                 const selectionControl = <input className={styles.scheduleSelect} type="checkbox" aria-label={`Select ${event?.title || "scheduled event"}`} checked={selectedScheduleIds.has(id)} onChange={() => setSelectedScheduleIds((previous) => {
                   const next = new Set(previous);
                   if (next.has(id)) next.delete(id); else next.add(id);
@@ -647,10 +639,10 @@ export default function MyViewClient() {
                     </div>
                     <div className={styles.scheduleLocation} data-label="Location">{event ? [event.city, event.state || event.country].filter(Boolean).join(", ") || "—" : "—"}</div>
                     <button className={styles.planningCell} type="button" data-label="Participation" aria-label={`Edit participation for ${event?.title || "scheduled event"}`} aria-expanded={expanded} aria-controls={`schedule-detail-${id}`} onClick={() => openPlanningPanel(id, "attendance")}>
-                      {participation.length ? (scheduleDisplay === "compact" ? <><span className={`${styles.planningPill} ${participation[0].className}`}>{participation[0].label}</span>{participation.length > 1 ? <span className={styles.compactMore}>+{participation.length - 1}</span> : null}</> : participation.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>)) : <span className={styles.addPlanning}>+ Add</span>}
+                      {participation.length ? (scheduleDisplay === "compact" ? <span className={styles.compactPlanningMarks}>{participation.map(({ key, label, icon, tone }) => <PlanningMark key={key} label={label} icon={icon} tone={tone} />)}</span> : participation.map(({ key, label }) => <span className={`${styles.planningPill} ${detailedParticipationStyles[key]}`} key={key}>{label}</span>)) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.planningCell} type="button" data-label={scheduleDisplay === "compact" ? "Looking to Meet" : "Target Audience"} aria-label={`Edit target audience for ${event?.title || "scheduled event"}`} aria-expanded={expanded} aria-controls={`schedule-detail-${id}`} onClick={() => openPlanningPanel(id, "audience")}>
-                      {audiences.length ? (scheduleDisplay === "compact" ? <><span className={`${styles.planningPill} ${audiences[0].className}`}>{audiences[0].label}</span>{audiences.length > 1 ? <span className={styles.compactMore}>+{audiences.length - 1}</span> : null}</> : audiences.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>)) : <span className={styles.addPlanning}>+ Add</span>}
+                      {audiences.length ? (scheduleDisplay === "compact" ? <span className={styles.compactPlanningMarks}>{audiences.map(({ value, label, abbreviation, tone }) => <PlanningMark key={value} label={label} abbreviation={abbreviation} tone={tone} />)}</span> : audiences.map(({ value, shortLabel }) => <span className={`${styles.planningPill} ${detailedAudienceStyles[value]}`} key={value}>{shortLabel}</span>)) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     {scheduleDisplay === "detailed" ? <button className={styles.planningCell} type="button" data-label="Travel" aria-label={`Travel planning for ${event?.title || "scheduled event"} (coming soon)`} aria-expanded={travelOpenId === id} aria-controls={travelOpenId === id ? `schedule-travel-${id}` : undefined} onClick={() => setTravelOpenId(travelOpenId === id ? null : id)}><span className={styles.addPlanning}>+ Add travel</span></button> : null}
                     <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
@@ -673,17 +665,14 @@ export default function MyViewClient() {
                         <div id={`schedule-attendance-${id}`} className={`${styles.intelligenceGroup} ${styles.characterPanel}`}>
                           <h3><IntelligenceIcon kind="users" /> Attendance</h3>
                           <div className={styles.briefStack} role="group" aria-label="Attendance">
-                            <button type="button" className={`${styles.briefAction} ${styles.choiceSelf} ${entry?.isSelfAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSelfAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSelfAttending: !current.isSelfAttending }))}><IntelligenceIcon kind="feature" /> I&apos;m attending</button>
-                            <button type="button" className={`${styles.briefAction} ${styles.choiceTeam} ${entry?.isTeamAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTeamAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTeamAttending: !current.isTeamAttending }))}><IntelligenceIcon kind="users" /> Team attending</button>
+                            {participationMarks.slice(0, 2).map(({ key, label, icon, tone }) => <button key={key} type="button" className={`${styles.briefAction} ${planningTone(tone)} ${entry?.[key] ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.[key])} onClick={() => togglePlanning(id, (current) => ({ ...current, [key]: !current[key] }))}><PlanningGlyph icon={icon} /> {label}</button>)}
                           </div>
                           {intelligence.access.length ? <div className={styles.briefSection}><dl><div className={styles.intelligenceField}><dt>Access Model</dt><dd className={styles.accessValues}>{intelligence.access.map((value) => <span className={/open registration/i.test(value) ? styles.accessOpen : /invitation only/i.test(value) ? styles.accessInvite : /professional|qualified/i.test(value) ? styles.accessQualified : styles.accessNeutral} key={value}>{value}</span>)}</dd></div></dl></div> : null}
                         </div>
                         <div className={`${styles.intelligenceGroup} ${styles.signalsPanel}`}>
                           <h3><IntelligenceIcon kind="signal" /> Our Involvement</h3>
                           <div className={styles.briefStack} role="group" aria-label="Our involvement">
-                            <button type="button" className={`${styles.briefAction} ${styles.choiceSponsoring} ${entry?.isSponsoring ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSponsoring)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSponsoring: !current.isSponsoring }))}><IntelligenceIcon kind="layers" /> Sponsoring</button>
-                            <button type="button" className={`${styles.briefAction} ${styles.choicePresenting} ${entry?.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isPresenting)} onClick={() => togglePlanning(id, (current) => ({ ...current, isPresenting: !current.isPresenting }))}><IntelligenceIcon kind="presentation" /> Presenting</button>
-                            <button type="button" className={`${styles.briefAction} ${styles.choiceMeetings} ${entry?.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTakingMeetings)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTakingMeetings: !current.isTakingMeetings }))}><IntelligenceIcon kind="meeting" /> Taking meetings</button>
+                            {participationMarks.slice(2).map(({ key, label, icon, tone }) => <button key={key} type="button" className={`${styles.briefAction} ${planningTone(tone)} ${entry?.[key] ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.[key])} onClick={() => togglePlanning(id, (current) => ({ ...current, [key]: !current[key] }))}><PlanningGlyph icon={icon} /> {label}</button>)}
                           </div>
                         </div>
                         <div id={`schedule-audience-${id}`} className={`${styles.intelligenceGroup} ${styles.audiencePanel}`}>
@@ -691,7 +680,7 @@ export default function MyViewClient() {
                           <dl>{intelligence.audience.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ") || "Not listed"}</dd></div>)}</dl>
                           <div className={styles.briefSection} role="group" aria-label="Looking to meet">
                             <div className={styles.briefSectionLabel}>Looking to Meet</div>
-                            <div className={styles.briefAudienceGrid}>{meetingAudiences.map(({ value, label }) => <button type="button" key={value} className={`${styles.briefAction} ${styles.choiceMeeting} ${entry?.targetAudiences.includes(value) ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.targetAudiences.includes(value))} onClick={() => togglePlanning(id, (current) => ({ ...current, targetAudiences: current.targetAudiences.includes(value) ? current.targetAudiences.filter((item) => item !== value) : [...current.targetAudiences, value] }))}>{label}</button>)}</div>
+                            <div className={styles.briefAudienceGrid}>{audienceMarks.map(({ value, label, abbreviation, tone }) => <button type="button" key={value} className={`${styles.briefAction} ${planningTone(tone)} ${entry?.targetAudiences.includes(value) ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.targetAudiences.includes(value))} onClick={() => togglePlanning(id, (current) => ({ ...current, targetAudiences: current.targetAudiences.includes(value) ? current.targetAudiences.filter((item) => item !== value) : [...current.targetAudiences, value] }))}><PlanningGlyph abbreviation={abbreviation} /> {label}</button>)}</div>
                           </div>
                         </div>
                       </div> : null}

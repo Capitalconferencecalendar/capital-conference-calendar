@@ -1,0 +1,10 @@
+.cyan { --choice-accent: #78d7ee; --choice-background: rgba(22,86,110,.35); }
+.blue { --choice-accent: #91b7ff; --choice-background: rgba(50,91,165,.32); }
+.amber { --choice-accent: #f2c46b; --choice-background: rgba(138,96,28,.28); }
+.purple { --choice-accent: #c4a5f6; --choice-background: rgba(100,64,155,.27); }
+.teal { --choice-accent: #80dfcc; --choice-background: rgba(24,111,94,.28); }
+.mark { position: relative; display: inline-flex; flex: 0 0 28px; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; border: 1px solid var(--choice-accent); border-radius: 5px; background: var(--choice-background); color: var(--choice-accent); }
+.mark:focus-visible { outline: 2px solid #e7f6ff; outline-offset: 2px; }
+.mark::after { content: attr(data-label); position: absolute; z-index: 5; top: calc(100% + 5px); left: 0; width: max-content; max-width: 180px; border: 1px solid rgba(125,211,252,.45); border-radius: 4px; padding: 5px 7px; background: #071d31; color: #e8f6ff; font-size: 11px; line-height: 1.3; font-weight: 650; white-space: normal; opacity: 0; pointer-events: none; }
+.mark:hover::after, .mark:focus-visible::after { opacity: 1; }
+.abbreviation { color: var(--choice-accent); font-size: 11px; line-height: 1; font-weight: 750; letter-spacing: 0; }
