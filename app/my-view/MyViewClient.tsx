@@ -660,7 +660,7 @@ export default function MyViewClient() {
                         <h2><IntelligenceIcon kind="analytics" /> Conference Brief &amp; Planning</h2>
                         <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Full Event Profile →</Link>
                       </div>
-                      {intelligence?.insight ? <div className={styles.intelligenceInsight}><h3><IntelligenceIcon kind="radar" /> CCD Insight</h3><p>{intelligence.insight}</p></div> : null}
+                      {intelligence?.insight ? <div className={styles.intelligenceInsight}><h3><IntelligenceIcon kind="radar" /><span>CCD</span> <span className={styles.insightAccent}>Insight</span></h3><p>{intelligence.insight}</p></div> : null}
                       {intelligence ? <div className={styles.intelligenceGroups}>
                         <div id={`schedule-attendance-${id}`} className={`${styles.intelligenceGroup} ${styles.characterPanel}`}>
                           <h3><IntelligenceIcon kind="users" /> Attendance</h3>
