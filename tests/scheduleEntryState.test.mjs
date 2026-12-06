@@ -3,10 +3,22 @@ import test from "node:test";
 import { applyParticipation, settleParticipation } from "../lib/supabase/scheduleEntryState.ts";
 
 const original = {
-  eventId: "event-a", attendanceScope: "team", isSponsoring: true,
+  eventId: "event-a", isSelfAttending: false, isTeamAttending: true, isSponsoring: true,
   isPresenting: false, isTakingMeetings: false, targetAudiences: ["investors"],
 };
 const other = { ...original, eventId: "event-b" };
+
+test("self and team attendance support all four independent states", () => {
+  for (const [self, team] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const next = applyParticipation([original], original.eventId, {
+      ...original, isSelfAttending: self, isTeamAttending: team,
+    })[0];
+    assert.equal(next.isSelfAttending, self);
+    assert.equal(next.isTeamAttending, team);
+    assert.equal(next.isSponsoring, true);
+    assert.deepEqual(next.targetAudiences, ["investors"]);
+  }
+});
 
 test("optimistic planning edits change only the affected schedule row", () => {
   const draft = { ...original, isSponsoring: false, targetAudiences: ["public_companies"] };

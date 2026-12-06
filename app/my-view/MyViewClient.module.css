@@ -134,23 +134,22 @@
 .intelligenceInsight { border: 1px solid rgba(89,205,243,.2); border-left: 2px solid rgba(89,205,243,.65); border-radius: 4px; padding: 12px 15px; background: rgba(22,85,107,.18); }
 .intelligenceInsight h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; color: #83d9ed; font-size: 10.5px; line-height: 1.3; font-weight: 800; text-transform: uppercase; }
 .intelligenceInsight p { margin: 0; color: #e0eef5; font-size: 14px; line-height: 1.45; font-weight: 500; overflow-wrap: anywhere; }
-.intelligenceGroups { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 9px; min-width: 0; }
+.intelligenceGroups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 9px; min-width: 0; }
 .intelligenceGroup { min-width: 0; border: 1px solid var(--panel-border); border-top: 2px solid var(--panel-accent); border-radius: 4px; padding: 11px 12px; background: var(--panel-bg); }
 .characterPanel { --panel-accent: #78adfa; --panel-border: rgba(120,173,250,.2); --panel-bg: rgba(32,66,116,.16); }
-.signalsPanel { --panel-accent: #6cd6c7; --panel-border: rgba(108,214,199,.2); --panel-bg: rgba(22,89,84,.13); }
 .audiencePanel { --panel-accent: #c5a6f2; --panel-border: rgba(197,166,242,.2); --panel-bg: rgba(86,59,120,.14); }
 .intelligenceGroup h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; color: var(--panel-accent); font-size: 11px; line-height: 1.3; font-weight: 800; text-transform: uppercase; }
 .intelligenceGroup dl { margin: 0; }
 .intelligenceField + .intelligenceField { border-top: 1px solid rgba(180,210,230,.1); margin-top: 8px; padding-top: 8px; }
 .intelligenceField dt { margin-bottom: 3px; color: #92aabf; font-size: 10px; line-height: 1.25; font-weight: 750; text-transform: uppercase; }
 .intelligenceField dd { margin: 0; color: #e6f0f8; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-.briefPills { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.briefEmpty { color: #9ab4c7; font-size: 12px; }
-.briefEdit { display: inline-flex; margin-top: 9px; border: 0; padding: 0; background: none; color: var(--panel-accent); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
-.briefEdit:hover, .briefEdit:focus-visible { color: #fff; text-decoration: underline; }
-.featureList { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.featureList li { display: flex; align-items: flex-start; gap: 7px; color: #dfefef; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
-.featureList svg { flex: 0 0 15px; margin-top: 1px; color: #6cd6c7; }
+.briefSection { margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(180,210,230,.1); }
+.briefSectionLabel { margin-bottom: 6px; color: #92aabf; font-size: 10px; line-height: 1.25; font-weight: 750; text-transform: uppercase; }
+.briefChoices { display: flex; flex-wrap: wrap; gap: 5px; }
+.briefChoices .choiceChip { display: inline-flex; align-items: center; gap: 5px; }
+.briefChoices .choiceChip svg { width: 13px; height: 13px; }
+.briefChoices .choiceChip:not(.choiceSelected) { opacity: .72; }
+.briefChoices .choiceChip:not(.choiceSelected):hover, .briefChoices .choiceChip:not(.choiceSelected):focus-visible { opacity: 1; }
 .accessValues { display: flex; flex-wrap: wrap; gap: 5px; }
 .accessValues span { border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; background: rgba(255,255,255,.035); font-size: 11px; line-height: 1.35; }
 .accessOpen { color: #79d7bf; } .accessInvite { color: #c5a6f2; } .accessQualified { color: #91b7ff; } .accessNeutral { color: #b6c8d7; }
@@ -178,6 +177,7 @@
 .timelineList a { color: #dbeafa; }
 .timelineList span { color: #a7b9c7; }
 @container (max-width: 550px) {
+  .intelligenceGroups { grid-template-columns: minmax(0,1fr); }
   .timelineVisual { display: none; }
   .timelineList { display: block; }
 }

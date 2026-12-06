@@ -53,10 +53,10 @@ test("conference brief uses Events 2.0 fields and keeps audience and access sour
     { label: "Company Participants", values: ["Public Company Executives"] },
   ]);
   assert.deepEqual(details.access, ["Invitation Only"]);
-  assert.match(details.insight, /conference focuses/);
-  assert.match(details.insight, /Public Equities/);
-  assert.match(details.insight, /Company Presentations/);
-  assert.match(details.insight, /Investors/);
+  assert.match(details.insight, /conference centers on public equities for investors/);
+  assert.match(details.insight, /company presentations/);
+  assert.match(details.insight, /educational panels/);
+  assert.match(details.insight, /public company executives identified as company participants/);
   assert.doesNotMatch(details.insight, /Available event context/);
   assert.doesNotMatch(details.insight, /classified as/);
 });
@@ -76,11 +76,21 @@ test("topic-style conference types do not become misleading prose or audience cl
     companyParticipants: "Public Company Executives",
     eventFeatures: "Company Presentations",
   });
-  assert.equal(details.insight, "This conference focuses on Multi-Asset themes for Public Company Executives. Listed event activities include Company Presentations.");
+  assert.equal(details.insight, "This conference centers on multi-asset. Listed activities include company presentations, with public company executives identified as company participants.");
   assert.deepEqual(details.audience, [
     { label: "Event Audience", values: [] },
     { label: "Company Participants", values: ["Public Company Executives"] },
   ]);
+});
+
+test("feature taxonomy reads naturally without losing source distinctions", () => {
+  const details = scheduleIntelligenceDetails({
+    industry: "Multi-Sector / Generalist",
+    eventFeatures: "Panels / Education, Networking / Receptions",
+    targetAudience: "Institutional Investors / Asset Managers",
+  });
+  assert.match(details.insight, /educational panels, along with networking and receptions/);
+  assert.doesNotMatch(details.insight, /company participants/);
 });
 
 test("overlap timeline uses inclusive UTC dates across months and single-day rows", () => {

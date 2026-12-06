@@ -9,6 +9,16 @@ function values(field: string | undefined) {
     .filter((value) => value && !/^(unknown|not specified|n\/a|none|tbd|pending)$/i.test(value));
 }
 
+function prose(value: string) {
+  if (/^panels\s*\/\s*education$/i.test(value)) return "educational panels";
+  return value.replace(/\s*\/\s*/g, " and ").toLocaleLowerCase();
+}
+
+function phrase(values: string[]) {
+  const items = values.map(prose);
+  return items.length === 2 ? `${items[0]}, along with ${items[1]}` : items.join(", ");
+}
+
 export function scheduleIntelligenceGroups(event: IntelligenceFields) {
   const seen = new Set<string>();
   const distinct = (candidates: string[], limit: number) => {
@@ -51,13 +61,15 @@ export function scheduleIntelligenceDetails(event: IntelligenceFields & Pick<Dis
   const format = unique(event.conferenceType)[0];
   const focus = unique(event.investmentFocus)[0] || unique(event.industry)[0];
   const features = unique(event.eventFeatures).slice(0, 2);
-  const audienceSummary = unique(event.targetAudience)[0] || unique(event.companyParticipants)[0];
+  const eventAudience = unique(event.targetAudience)[0];
+  const companyParticipants = unique(event.companyParticipants)[0];
   const summary: string[] = [];
-  if (focus) summary.push(`This conference focuses on ${focus} themes${audienceSummary ? ` for ${audienceSummary}` : ""}.`);
-  else if (format && audienceSummary) summary.push(`The event is listed as ${format}, with ${audienceSummary} as its identified audience.`);
-  else if (format) summary.push(`This event is listed as ${format}.`);
-  else if (audienceSummary) summary.push(`The identified audience includes ${audienceSummary}.`);
-  if (features.length) summary.push(`Listed event activities include ${features.join(" and ")}.`);
+  if (focus) summary.push(`This conference centers on ${prose(focus)}${eventAudience ? ` for ${prose(eventAudience)}` : ""}.`);
+  else if (eventAudience) summary.push(`This conference identifies ${prose(eventAudience)} as its audience.`);
+  else if (format) summary.push(`This event is categorized as ${prose(format)}.`);
+  if (features.length && companyParticipants) summary.push(`Listed activities include ${phrase(features)}, with ${prose(companyParticipants)} identified as company participants.`);
+  else if (features.length) summary.push(`Listed activities include ${phrase(features)}.`);
+  else if (companyParticipants) summary.push(`Listed company participants include ${prose(companyParticipants)}.`);
   return { audience, access, insight: genericInsight ? summary.join(" ") || null : sourceInsight };
 }
 

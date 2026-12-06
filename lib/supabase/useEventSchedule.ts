@@ -7,10 +7,10 @@ import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFo
 
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
-export type AttendanceScope = "self" | "team" | null;
 export type ScheduleTargetAudience = "public_companies" | "private_companies" | "investors" | "service_providers";
 export type ScheduleParticipation = {
-  attendanceScope: AttendanceScope;
+  isSelfAttending: boolean;
+  isTeamAttending: boolean;
   isSponsoring: boolean;
   isPresenting: boolean;
   isTakingMeetings: boolean;
@@ -19,12 +19,14 @@ export type ScheduleParticipation = {
 export type ScheduleEntry = ScheduleParticipation & { eventId: string };
 
 const emptyParticipation: ScheduleParticipation = {
-  attendanceScope: null, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
+  isSelfAttending: false, isTeamAttending: false, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
 };
 
 function participationColumns(value: ScheduleParticipation) {
   return {
-    attendance_scope: value.attendanceScope,
+    attendance_scope: value.isSelfAttending === value.isTeamAttending ? null : value.isSelfAttending ? "self" : "team",
+    is_self_attending: value.isSelfAttending,
+    is_team_attending: value.isTeamAttending,
     is_sponsoring: value.isSponsoring,
     is_presenting: value.isPresenting,
     is_taking_meetings: value.isTakingMeetings,
@@ -34,19 +36,21 @@ function participationColumns(value: ScheduleParticipation) {
 
 type ScheduleRow = {
   event_id: string;
-  attendance_scope: AttendanceScope;
+  is_self_attending: boolean;
+  is_team_attending: boolean;
   is_sponsoring: boolean;
   is_presenting: boolean;
   is_taking_meetings: boolean;
   target_audiences: ScheduleTargetAudience[];
 };
 
-const scheduleColumns = "event_id,attendance_scope,is_sponsoring,is_presenting,is_taking_meetings,target_audiences";
+const scheduleColumns = "event_id,is_self_attending,is_team_attending,is_sponsoring,is_presenting,is_taking_meetings,target_audiences";
 
 function toEntry(row: ScheduleRow): ScheduleEntry {
   return {
     eventId: row.event_id,
-    attendanceScope: row.attendance_scope,
+    isSelfAttending: row.is_self_attending,
+    isTeamAttending: row.is_team_attending,
     isSponsoring: row.is_sponsoring,
     isPresenting: row.is_presenting,
     isTakingMeetings: row.is_taking_meetings,
@@ -222,8 +226,8 @@ export function useEventSchedule() {
   }, [beginWrite, currentUserId, endWrite, refreshSchedule, supabase]);
 
   const setParticipation = useCallback(async (eventId: string, participation: ScheduleParticipation) => {
-    const userId = await currentUserId();
-    if (!userId || !supabase || owner.current !== userId) return false;
+    if (!supabase || !owner.current) return false;
+    const expectedOwner = owner.current;
     const version = ownerVersion.current;
     const editVersion = (editVersions.current.get(eventId) || 0) + 1;
     editVersions.current.set(eventId, editVersion);
@@ -233,7 +237,11 @@ export function useEventSchedule() {
     beginWrite();
     const previousWrite = writeQueues.current.get(eventId) || Promise.resolve();
     const write = previousWrite.catch(() => {}).then(async () => {
-      if (version !== ownerVersion.current || owner.current !== userId) return false;
+      if (version !== ownerVersion.current || owner.current !== expectedOwner) return false;
+      const userId = await currentUserId();
+      if (!userId || version !== ownerVersion.current || owner.current !== userId) {
+        throw new Error("Could not verify your account session. Try again.");
+      }
       const { data, error: writeError } = await supabase.from("user_schedule")
         .update(participationColumns(participation))
         .eq("user_id", userId).eq("event_id", eventId).select(scheduleColumns).maybeSingle();
