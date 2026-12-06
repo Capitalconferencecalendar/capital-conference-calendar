@@ -26,14 +26,26 @@ type PlanningSection = "attendance" | "audience";
 const blankParticipation: ScheduleParticipation = {
   isSelfAttending: false, isTeamAttending: false, isSponsoring: false, isPresenting: false, isTakingMeetings: false, targetAudiences: [],
 };
-const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: ScheduleParticipation) => boolean }[] = [
+const scheduleFilters: { key: ScheduleFilter; label: string; markKey?: (typeof participationMarks)[number]["key"]; matches: (entry: ScheduleParticipation) => boolean }[] = [
   { key: "all", label: "All", matches: () => true },
-  { key: "self", label: "I'm attending", matches: (entry) => entry.isSelfAttending },
-  { key: "team", label: "Team attending", matches: (entry) => entry.isTeamAttending },
-  { key: "sponsoring", label: "Sponsoring", matches: (entry) => entry.isSponsoring },
-  { key: "presenting", label: "Presenting", matches: (entry) => entry.isPresenting },
-  { key: "meetings", label: "Taking meetings", matches: (entry) => entry.isTakingMeetings },
+  { key: "self", label: "I'm attending", markKey: "isSelfAttending", matches: (entry) => entry.isSelfAttending },
+  { key: "team", label: "Team attending", markKey: "isTeamAttending", matches: (entry) => entry.isTeamAttending },
+  { key: "sponsoring", label: "Sponsoring", markKey: "isSponsoring", matches: (entry) => entry.isSponsoring },
+  { key: "presenting", label: "Presenting", markKey: "isPresenting", matches: (entry) => entry.isPresenting },
+  { key: "meetings", label: "Taking meetings", markKey: "isTakingMeetings", matches: (entry) => entry.isTakingMeetings },
 ];
+type ToolbarIconKind = "table" | "list" | "expand" | "collapse" | "all";
+
+function ToolbarIcon({ kind }: { kind: ToolbarIconKind }) {
+  const paths = {
+    table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11M15 9v11" /></>,
+    list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2" /></>,
+    expand: <><path d="m6 7 6 6 6-6M6 14l6 6 6-6" /></>,
+    collapse: <><path d="m6 10 6-6 6 6M6 17l6-6 6 6" /></>,
+    all: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  };
+  return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>;
+}
 type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting" | "link" | "calendar" | "profile";
 
 function IntelligenceIcon({ kind }: { kind: IntelligenceIconKind }) {
@@ -580,22 +592,26 @@ export default function MyViewClient() {
 
         <Section id="my-schedule" className={styles.scheduleSection} title="My Schedule" description="Manage your planned conference attendance and participation." icon="schedule" tone="blue" count={countLabel(scheduleStatus, eventIds.length, eventIds.length === 1 ? "event" : "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleToolbar}>
-            <div className={styles.displayMode} role="group" aria-label="Schedule display">
-              <button type="button" aria-pressed={scheduleDisplay === "compact"} onClick={() => setScheduleDisplay("compact")}>Compact</button>
-              <button type="button" aria-pressed={scheduleDisplay === "detailed"} onClick={() => setScheduleDisplay("detailed")}>Detailed</button>
+            <div className={styles.toolbarTop}>
+              <div className={styles.displayMode} role="group" aria-label="Schedule display">
+                <button type="button" aria-pressed={scheduleDisplay === "compact"} onClick={() => setScheduleDisplay("compact")}><ToolbarIcon kind="table" />Compact</button>
+                <button type="button" aria-pressed={scheduleDisplay === "detailed"} onClick={() => setScheduleDisplay("detailed")}><ToolbarIcon kind="list" />Detailed</button>
+              </div>
+              <div className={styles.expandUtilities}>
+                <button type="button" onClick={() => setExpandedScheduleIds(new Set(filteredScheduleRows.map(({ id }) => id)))}><ToolbarIcon kind="expand" />Expand All</button>
+                <button type="button" onClick={() => setExpandedScheduleIds(new Set())}><ToolbarIcon kind="collapse" />Collapse All</button>
+              </div>
             </div>
-            <div className={styles.expandUtilities}>
-              <button type="button" onClick={() => setExpandedScheduleIds(new Set(filteredScheduleRows.map(({ id }) => id)))}>Expand All</button>
-              <button type="button" onClick={() => setExpandedScheduleIds(new Set())}>Collapse All</button>
+            <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
+              {scheduleFilters.map((filter) => {
+                const count = entries.filter(filter.matches).length;
+                const mark = participationMarks.find(({ key }) => key === filter.markKey);
+                return <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} data-tone={mark?.tone} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
+                  <span className={styles.filterIcon}>{mark ? <PlanningGlyph icon={mark.icon} /> : <ToolbarIcon kind="all" />}</span>
+                  <span className={styles.filterLabel}>{filter.label}</span><span className={`${styles.filterCount} ${count ? "" : styles.zeroCount}`}>{count}</span>
+                </button>;
+              })}
             </div>
-          </div> : null}
-          {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
-            {scheduleFilters.map((filter) => {
-              const count = entries.filter(filter.matches).length;
-              return <button key={filter.key} type="button" className={scheduleFilter === filter.key ? styles.activeFilter : undefined} aria-pressed={scheduleFilter === filter.key} onClick={() => setScheduleFilter(filter.key)}>
-                {filter.label} <span className={count ? undefined : styles.zeroCount}>{count}</span>
-              </button>;
-            })}
           </div> : null}
           {scheduleStatus === "loading" ? <div className={styles.state}>Loading your schedule...</div> :
             scheduleStatus === "error" ? <div className={styles.state}>{scheduleError}<button className={styles.retry} type="button" onClick={() => void refreshSchedule()}>Retry</button></div> :

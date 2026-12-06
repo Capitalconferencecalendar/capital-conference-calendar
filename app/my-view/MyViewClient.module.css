@@ -52,20 +52,30 @@
 .state a { color: #a9d8ff; }
 .retry { margin-left: 8px; border: 0; background: transparent; color: #a9d8ff; font: inherit; cursor: pointer; text-decoration: underline; }
 .scheduleSection .sectionBody { padding-bottom: 8px; }
-.scheduleToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px 14px; padding: 2px 0 9px; }
-.displayMode { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(125,211,252,.2); border-radius: 5px; background: rgba(4,22,38,.7); }
-.displayMode button { border: 0; border-radius: 3px; padding: 4px 9px; background: transparent; color: #9bb9cf; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
-.displayMode button[aria-pressed="true"] { background: rgba(26,95,124,.55); color: #ebfaff; }
-.expandUtilities { display: flex; align-items: center; gap: 13px; }
-.expandUtilities button { border: 0; padding: 2px 0; background: none; color: #88c6df; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
-.expandUtilities button:hover, .expandUtilities button:focus-visible { color: #fff; text-decoration: underline; }
-.scheduleFilters { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 0 0 10px; }
-.scheduleFilters button { min-height: 25px; border: 0; border-bottom: 2px solid transparent; border-radius: 2px; background: transparent; color: #aabfd4; padding: 3px 5px; font: inherit; font-size: 11.5px; line-height: 1.25; font-weight: 650; cursor: pointer; white-space: nowrap; }
-.scheduleFilters button span { margin-left: 3px; color: #7695aa; }
-.scheduleFilters button span.zeroCount { color: #51697d; }
-.scheduleFilters button.activeFilter { border-bottom-color: #59cdf3; background: rgba(17,78,105,.22); color: #e8faff; }
-.scheduleFilters button.activeFilter span { color: #88e4f5; }
-.scheduleFilters button:hover, .scheduleFilters button:focus-visible { border-bottom-color: #59cdf3; color: #fff; }
+.scheduleToolbar { display: grid; gap: 6px; margin-bottom: 7px; padding: 7px 9px; border-radius: 7px; background: #102639; }
+.toolbarTop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.displayMode { display: inline-flex; gap: 2px; padding: 2px; border-radius: 5px; background: #0a1e30; }
+.displayMode button { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 4px; padding: 5px 8px; background: transparent; color: #a9bfd0; font: inherit; font-size: 10.5px; font-weight: 750; cursor: pointer; }
+.displayMode button[aria-pressed="true"] { background: #294b65; color: #f0f8ff; }
+.expandUtilities { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.expandUtilities button { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 3px 0; background: none; color: #a6c8dc; font: inherit; font-size: 10.5px; font-weight: 750; cursor: pointer; }
+.expandUtilities button:hover, .expandUtilities button:focus-visible { color: #fff; }
+.scheduleToolbar button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+.scheduleFilters { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid rgba(151,188,211,.16); }
+.scheduleFilters button { display: inline-flex; align-items: center; gap: 4px; min-height: 27px; border: 0; border-radius: 4px; background: transparent; color: #b6c9d7; padding: 4px 6px; font: inherit; font-size: 10.5px; line-height: 1.2; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.scheduleFilters button[data-tone="cyan"] { --filter-accent: #78d7ee; }
+.scheduleFilters button[data-tone="blue"] { --filter-accent: #91b7ff; }
+.scheduleFilters button[data-tone="amber"] { --filter-accent: #f2c46b; }
+.scheduleFilters button[data-tone="purple"] { --filter-accent: #c4a5f6; }
+.scheduleFilters button[data-tone="teal"] { --filter-accent: #80dfcc; }
+.filterIcon { display: inline-flex; color: var(--filter-accent,#8ec8e8); }
+.filterIcon svg { width: 14px; height: 14px; }
+.filterLabel { color: inherit; }
+.filterCount { color: #9bb6c8; font-weight: 750; }
+.filterCount.zeroCount { color: #829cad; }
+.scheduleFilters button.activeFilter { background: #294b65; color: #f0f8ff; }
+.scheduleFilters button.activeFilter .filterCount { color: #d6ebf7; }
+.scheduleFilters button:hover { background: #1c3b52; color: #fff; }
 .scheduleMonth { min-width: 0; container-type: inline-size; }
 .compactScheduleGrid { --grid-head: #203b53; --grid-row: #10263a; --grid-row-alt: #162e43; --grid-expanded: #1b3950; --grid-planning: #091c2c; --grid-divider: #304b62; min-width: 0; border-radius: 8px; background: var(--grid-row); container-type: inline-size; }
 .scheduleColumnHead.compactColumnHead, .compactItem .scheduleSummary { grid-template-columns: 24px 90px minmax(170px,2.4fr) minmax(95px,.8fr) minmax(164px,1.3fr) minmax(132px,1fr) 22px; column-gap: 6px; }
