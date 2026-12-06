@@ -144,6 +144,10 @@
 .intelligenceField + .intelligenceField { border-top: 1px solid rgba(180,210,230,.1); margin-top: 8px; padding-top: 8px; }
 .intelligenceField dt { margin-bottom: 3px; color: #92aabf; font-size: 10px; line-height: 1.25; font-weight: 750; text-transform: uppercase; }
 .intelligenceField dd { margin: 0; color: #e6f0f8; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.briefPills { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.briefEmpty { color: #9ab4c7; font-size: 12px; }
+.briefEdit { display: inline-flex; margin-top: 9px; border: 0; padding: 0; background: none; color: var(--panel-accent); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.briefEdit:hover, .briefEdit:focus-visible { color: #fff; text-decoration: underline; }
 .featureList { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .featureList li { display: flex; align-items: flex-start; gap: 7px; color: #dfefef; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .featureList svg { flex: 0 0 15px; margin-top: 1px; color: #6cd6c7; }

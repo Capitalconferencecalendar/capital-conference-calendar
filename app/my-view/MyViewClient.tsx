@@ -40,15 +40,6 @@ const scheduleFilters: { key: ScheduleFilter; label: string; matches: (entry: Sc
 
 type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting";
 
-function featureIconKind(value: string): IntelligenceIconKind {
-  if (/presentation/i.test(value)) return "presentation";
-  if (/panel|education/i.test(value)) return "panels";
-  if (/network|reception/i.test(value)) return "network";
-  if (/exhibition|trade show/i.test(value)) return "exhibition";
-  if (/meeting|1x1/i.test(value)) return "meeting";
-  return "feature";
-}
-
 function IntelligenceIcon({ kind }: { kind: IntelligenceIconKind }) {
   const paths = {
     analytics: <><path d="M3 17l5-5 4 3 7-8"/><path d="M3 21h18"/></>,
@@ -667,14 +658,14 @@ export default function MyViewClient() {
                   {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
                     {event ? <div className={styles.eventIntelligence}>
                       <div className={styles.intelligenceHeader}>
-                        <h2><IntelligenceIcon kind="analytics" /> Event Intelligence</h2>
+                        <h2><IntelligenceIcon kind="analytics" /> Conference Brief &amp; Planning</h2>
                         <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Full Event Profile →</Link>
                       </div>
                       {intelligence?.insight ? <div className={styles.intelligenceInsight}><h3><IntelligenceIcon kind="radar" /> CCD Insight</h3><p>{intelligence.insight}</p></div> : null}
-                      {intelligence && (intelligence.character.length || intelligence.signals.length || intelligence.audience.length || intelligence.access.length) ? <div className={styles.intelligenceGroups}>
-                        {intelligence.character.length ? <div className={`${styles.intelligenceGroup} ${styles.characterPanel}`}><h3><IntelligenceIcon kind="layers" /> Event Character</h3><dl>{intelligence.character.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ")}</dd></div>)}</dl></div> : null}
-                        {intelligence.signals.length ? <div className={`${styles.intelligenceGroup} ${styles.signalsPanel}`}><h3><IntelligenceIcon kind="signal" /> Market Signals</h3><ul className={styles.featureList}>{intelligence.signals.map((value) => <li key={value}><IntelligenceIcon kind={featureIconKind(value)} /><span>{value}</span></li>)}</ul></div> : null}
-                        {intelligence.audience.length || intelligence.access.length ? <div className={`${styles.intelligenceGroup} ${styles.audiencePanel}`}><h3><IntelligenceIcon kind="users" /> Audience &amp; Access</h3><dl>{intelligence.audience.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ")}</dd></div>)}{intelligence.access.length ? <div className={styles.intelligenceField}><dt>Access Model</dt><dd className={styles.accessValues}>{intelligence.access.map((value) => <span className={/open registration/i.test(value) ? styles.accessOpen : /invitation only/i.test(value) ? styles.accessInvite : /professional|qualified/i.test(value) ? styles.accessQualified : styles.accessNeutral} key={value}>{value}</span>)}</dd></div> : null}</dl></div> : null}
+                      {intelligence ? <div className={styles.intelligenceGroups}>
+                        <div className={`${styles.intelligenceGroup} ${styles.characterPanel}`}><h3><IntelligenceIcon kind="users" /> Attendance</h3><dl><div className={styles.intelligenceField}><dt>Who&apos;s attending</dt><dd>{entry?.attendanceScope === "self" ? "I'm attending" : entry?.attendanceScope === "team" ? "Team attending" : "Not specified"}</dd></div></dl><button className={styles.briefEdit} type="button" onClick={() => beginScheduleEdit(id, "participation")}>Edit attendance</button></div>
+                        <div className={`${styles.intelligenceGroup} ${styles.signalsPanel}`}><h3><IntelligenceIcon kind="meeting" /> Our Involvement</h3>{participation.slice(entry?.attendanceScope ? 1 : 0).length ? <ul className={styles.briefPills}>{participation.slice(entry?.attendanceScope ? 1 : 0).map(({ label, className }) => <li className={`${styles.planningPill} ${className}`} key={label}>{label}</li>)}</ul> : <span className={styles.briefEmpty}>No activities selected</span>}<button className={styles.briefEdit} type="button" onClick={() => beginScheduleEdit(id, "participation")}>{participation.length > (entry?.attendanceScope ? 1 : 0) ? "Edit involvement" : "+ Add involvement"}</button></div>
+                        <div className={`${styles.intelligenceGroup} ${styles.audiencePanel}`}><h3><IntelligenceIcon kind="users" /> Audience &amp; Objectives</h3><dl>{intelligence.audience.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ") || "Not listed"}</dd></div>)}<div className={styles.intelligenceField}><dt>Looking to Meet</dt><dd>{audiences.length ? <span className={styles.briefPills}>{audiences.map(({ label, className }) => <span className={`${styles.planningPill} ${className}`} key={label}>{label}</span>)}</span> : <span className={styles.briefEmpty}>Not specified</span>}</dd><dd><button className={styles.briefEdit} type="button" onClick={() => beginScheduleEdit(id, "audience")}>{audiences.length ? "Edit target audience" : "+ Add target audience"}</button></dd></div>{intelligence.access.length ? <div className={styles.intelligenceField}><dt>Access Model</dt><dd className={styles.accessValues}>{intelligence.access.map((value) => <span className={/open registration/i.test(value) ? styles.accessOpen : /invitation only/i.test(value) ? styles.accessInvite : /professional|qualified/i.test(value) ? styles.accessQualified : styles.accessNeutral} key={value}>{value}</span>)}</dd></div> : null}</dl></div>
                       </div> : null}
                       {overlaps.length ? <div className={styles.intelligenceContext}><details className={styles.overlapDetails}>
                         <summary><span className={styles.contextHeading}>Schedule Context</span><span>{overlaps.length} overlapping scheduled {overlaps.length === 1 ? "event" : "events"}</span><span className={styles.contextAction}>View Overlapping Events <span aria-hidden="true">▾</span></span></summary>

@@ -37,7 +37,7 @@ test("sparse records omit empty intelligence groups", () => {
   assert.deepEqual(scheduleIntelligenceGroups({}), { character: [], signals: [], audienceAccess: [] });
 });
 
-test("expanded intelligence uses current event fields without generic filler", () => {
+test("conference brief uses Events 2.0 fields and keeps audience and access source-backed", () => {
   const details = scheduleIntelligenceDetails({
     conferenceType: "Investment Conference",
     industry: "Multi-Sector / Generalist",
@@ -48,23 +48,39 @@ test("expanded intelligence uses current event fields without generic filler", (
     accessModel: "Invitation Only",
     cccInsight: "Available event context points to investor relevance and structured access.",
   });
-  assert.deepEqual(details.character.map((field) => field.label), ["Conference Type", "Industry", "Investment Focus"]);
-  assert.deepEqual(details.signals, ["Company Presentations", "Panels / Education", "1x1 Meetings"]);
-  assert.deepEqual(details.audience.map((field) => field.label), ["Target Audience", "Company Participants"]);
+  assert.deepEqual(details.audience, [
+    { label: "Event Audience", values: ["Investors"] },
+    { label: "Company Participants", values: ["Public Company Executives"] },
+  ]);
   assert.deepEqual(details.access, ["Invitation Only"]);
-  assert.match(details.insight, /Investment Conference/);
+  assert.match(details.insight, /conference focuses/);
+  assert.match(details.insight, /Public Equities/);
   assert.match(details.insight, /Company Presentations/);
+  assert.match(details.insight, /Investors/);
   assert.doesNotMatch(details.insight, /Available event context/);
+  assert.doesNotMatch(details.insight, /classified as/);
 });
 
 test("expanded intelligence preserves specific source insight and omits unsupported fields", () => {
   const details = scheduleIntelligenceDetails({ conferenceType: "Professional / Association Conference", cccInsight: "Source-backed event overview." });
   assert.equal(details.insight, "Source-backed event overview.");
-  assert.deepEqual(details.character, [{ label: "Conference Type", values: ["Professional / Association Conference"] }]);
-  assert.deepEqual(details.signals, []);
-  assert.deepEqual(details.audience, []);
+  assert.deepEqual(details.audience, [{ label: "Event Audience", values: [] }]);
   assert.deepEqual(details.access, []);
   assert.equal(scheduleIntelligenceDetails({}).insight, null);
+});
+
+test("topic-style conference types do not become misleading prose or audience claims", () => {
+  const details = scheduleIntelligenceDetails({
+    conferenceType: "Investment Ideas / Strategy",
+    investmentFocus: "Multi-Asset",
+    companyParticipants: "Public Company Executives",
+    eventFeatures: "Company Presentations",
+  });
+  assert.equal(details.insight, "This conference focuses on Multi-Asset themes for Public Company Executives. Listed event activities include Company Presentations.");
+  assert.deepEqual(details.audience, [
+    { label: "Event Audience", values: [] },
+    { label: "Company Participants", values: ["Public Company Executives"] },
+  ]);
 });
 
 test("overlap timeline uses inclusive UTC dates across months and single-day rows", () => {

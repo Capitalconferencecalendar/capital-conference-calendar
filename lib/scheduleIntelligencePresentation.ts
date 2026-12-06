@@ -39,44 +39,26 @@ export function scheduleIntelligenceGroups(event: IntelligenceFields) {
 }
 
 export function scheduleIntelligenceDetails(event: IntelligenceFields & Pick<DiscoveryEvent, "cccInsight">) {
-  const seen = new Set<string>();
-  const unique = (field: string | undefined) => values(field).filter((value) => {
-    const key = value.toLocaleLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  const character = [
-    { label: "Conference Type", values: unique(event.conferenceType) },
-    { label: "Industry", values: unique(event.industry) },
-    { label: "Investment Focus", values: unique(event.investmentFocus) },
-  ].filter((field) => field.values.length);
-  const signals = unique(event.eventFeatures);
+  const unique = (field: string | undefined) => [...new Set(values(field))];
   const audience = [
-    { label: "Target Audience", values: unique(event.targetAudience) },
+    { label: "Event Audience", values: unique(event.targetAudience) },
     { label: "Company Participants", values: unique(event.companyParticipants) },
-  ].filter((field) => field.values.length);
+  ].filter((field) => field.label === "Event Audience" || field.values.length);
   const access = unique(event.accessModel);
 
   const sourceInsight = event.cccInsight?.trim();
   const genericInsight = !sourceInsight || /^Available event context points to\b/i.test(sourceInsight);
-  const format = values(event.conferenceType)[0];
-  const focus = values(event.investmentFocus)[0];
-  const industry = values(event.industry)[0];
-  const features = values(event.eventFeatures).slice(0, 4);
-  const participants = values(event.companyParticipants).slice(0, 2);
+  const format = unique(event.conferenceType)[0];
+  const focus = unique(event.investmentFocus)[0] || unique(event.industry)[0];
+  const features = unique(event.eventFeatures).slice(0, 2);
+  const audienceSummary = unique(event.targetAudience)[0] || unique(event.companyParticipants)[0];
   const summary: string[] = [];
-  if (format || industry || focus) {
-    let classification = format ? `This conference is classified as ${format}` : industry ? `This conference has ${industry} industry coverage` : `This conference has an investment focus of ${focus}`;
-    if (format && industry) classification += `, with ${industry} industry coverage`;
-    if (focus && (format || industry)) classification += `${industry ? " and" : ", with"} an investment focus of ${focus}`;
-    summary.push(`${classification}.`);
-  }
-  if (features.length || participants.length) {
-    const evidence = [features.length && `Recorded features include ${features.join(", ")}`, participants.length && `company participant classifications include ${participants.join(", ")}`].filter(Boolean);
-    summary.push(`${evidence.join("; ")}.`);
-  }
-  return { character, signals, audience, access, insight: genericInsight ? summary.join(" ") || null : sourceInsight };
+  if (focus) summary.push(`This conference focuses on ${focus} themes${audienceSummary ? ` for ${audienceSummary}` : ""}.`);
+  else if (format && audienceSummary) summary.push(`The event is listed as ${format}, with ${audienceSummary} as its identified audience.`);
+  else if (format) summary.push(`This event is listed as ${format}.`);
+  else if (audienceSummary) summary.push(`The identified audience includes ${audienceSummary}.`);
+  if (features.length) summary.push(`Listed event activities include ${features.join(" and ")}.`);
+  return { audience, access, insight: genericInsight ? summary.join(" ") || null : sourceInsight };
 }
 
 type TimelineEvent = Pick<DiscoveryEvent, "id" | "title" | "startDate" | "endDate" | "city" | "state" | "country">;
