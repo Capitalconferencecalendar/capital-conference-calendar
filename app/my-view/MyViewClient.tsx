@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import AddToCalendar from "../components/AddToCalendar";
 import ControlPanel from "../components/platform/ControlPanel";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
@@ -42,7 +43,7 @@ const detailedAudienceStyles = {
   investors: styles.audienceInvestors, service_providers: styles.audienceServices,
 };
 
-type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting";
+type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting" | "link" | "calendar" | "profile";
 
 function IntelligenceIcon({ kind }: { kind: IntelligenceIconKind }) {
   const paths = {
@@ -57,12 +58,26 @@ function IntelligenceIcon({ kind }: { kind: IntelligenceIconKind }) {
     network: <><circle cx="5" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="m7 11 10-3M7 13l10 3"/></>,
     exhibition: <><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M8 9h1M15 9h1M8 12h1M15 12h1"/></>,
     meeting: <><circle cx="7" cy="8" r="2"/><circle cx="17" cy="8" r="2"/><path d="M2 19v-2a5 5 0 0 1 10 0v2M12 19v-2a5 5 0 0 1 10 0v2"/></>,
+    link: <><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></>,
+    calendar: <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></>,
+    profile: <><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></>,
   };
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>;
 }
 
 function timelineDayLabel(value: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "2-digit" }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function officialEventUrl(website: string) {
+  const value = website.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(/^www\./i.test(value) ? `https://${value}` : value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function ParticipationEditor({ value, onChange, onSave, onCancel, saving, submitLabel }: {
@@ -622,6 +637,7 @@ export default function MyViewClient() {
                   if (next.has(id)) next.delete(id); else next.add(id);
                   return next;
                 })} />;
+                const officialUrl = event ? officialEventUrl(event.website) : "";
                 return <div className={`${styles.scheduleItem} ${scheduleDisplay === "compact" ? styles.compactItem : ""}`} data-selected={selectedScheduleIds.has(id)} key={id}>
                   <div className={styles.scheduleSummary}>
                     {scheduleDisplay === "compact" ? <div className={styles.compactSelectCell}>{selectionControl}</div> : null}
@@ -654,12 +670,8 @@ export default function MyViewClient() {
                     }}><span className={scheduleDisplay === "compact" ? styles.compactDetailsLabel : undefined}>Details</span><span className={styles.expandChevron} aria-hidden="true">{expanded ? "▾" : "›"}</span></button>
                   </div>
                   {scheduleDisplay === "detailed" && travelOpenId === id ? <div id={`schedule-travel-${id}`} className={styles.travelStub} role="status">Travel planning is coming soon.</div> : null}
-                  {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded}>
+                  {expanded ? <div id={`schedule-detail-${id}`} className={styles.scheduleExpanded} role="region" aria-label={`Planning for ${event?.title || "scheduled event"}`}>
                     {event ? <div className={styles.eventIntelligence}>
-                      <div className={styles.intelligenceHeader}>
-                        <h2><IntelligenceIcon kind="analytics" /> Conference Brief &amp; Planning</h2>
-                        <Link className={styles.rowAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}>Full Event Profile →</Link>
-                      </div>
                       {intelligence ? <div className={styles.intelligenceGroups}>
                         <div id={`schedule-attendance-${id}`} className={`${styles.intelligenceGroup} ${styles.characterPanel}`}>
                           <h3><IntelligenceIcon kind="users" /> Attendance</h3>
@@ -697,6 +709,11 @@ export default function MyViewClient() {
                         </div> : null}
                         <ul className={styles.timelineList}>{overlaps.map((other) => <li key={other.id}><Link href={`/discovery?schedule=1&eventId=${encodeURIComponent(other.id)}`}>{other.title}</Link><span>{timelineDayLabel(other.startDate)}{other.endDate && other.endDate !== other.startDate ? `–${timelineDayLabel(other.endDate)}` : ""}{other.city ? ` · ${[other.city, other.state || other.country].filter(Boolean).join(", ")}` : ""}</span></li>)}</ul>
                       </details></div> : null}
+                      <div className={styles.eventActionFooter} aria-label="Event actions">
+                        {officialUrl ? <a className={styles.eventAction} href={officialUrl} target="_blank" rel="noopener noreferrer"><IntelligenceIcon kind="link" />Event Link</a> : <span className={`${styles.eventAction} ${styles.eventActionUnavailable}`} title="Official event website unavailable"><IntelligenceIcon kind="link" />Event Link unavailable</span>}
+                        <AddToCalendar title={event.title} startDate={event.startDate} endDate={event.endDate} location={[event.venue, event.city, event.state || event.country].filter(Boolean).join(", ")} description={[event.organizer && `Organizer: ${event.organizer}`, event.conferenceType && `Conference Type: ${event.conferenceType}`].filter(Boolean).join("\n")} url={officialUrl} fullWidth workspaceAction triggerIcon={<IntelligenceIcon kind="calendar" />} />
+                        <Link className={styles.eventAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}><IntelligenceIcon kind="profile" />Full Event Profile</Link>
+                      </div>
                     </div> : <div className={styles.state}>Conference intelligence is unavailable while this event is outside the current approved index.</div>}
                   </div> : null}
                 </div>;

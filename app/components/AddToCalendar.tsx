@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 type AddToCalendarProps = {
@@ -13,6 +13,8 @@ type AddToCalendarProps = {
   compact?: boolean;
   showIcon?: boolean;
   fullWidth?: boolean;
+  workspaceAction?: boolean;
+  triggerIcon?: ReactNode;
 };
 
 function toGoogleDate(date: string) {
@@ -35,6 +37,8 @@ export default function AddToCalendar({
   compact = false,
   showIcon = false,
   fullWidth = false,
+  workspaceAction = false,
+  triggerIcon,
 }: AddToCalendarProps) {
   const [open, setOpen] = useState(false);
   const portalReady = typeof window !== "undefined";
@@ -136,20 +140,20 @@ export default function AddToCalendar({
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          height: compact ? "28px" : "42px",
-          padding: compact ? "0 12px" : "0 14px",
-          borderRadius: compact ? "9px" : "10px",
-          backgroundColor: compact ? "rgba(8, 26, 46, 0.72)" : "#f8fbff",
-          border: compact ? "1.5px solid rgba(120,170,245,0.72)" : "1px solid #d7dde5",
-          color: compact ? "#dbeafe" : "#0f172a",
-          fontSize: compact ? "10px" : "13px",
-          fontWeight: compact ? 900 : 700,
+          height: workspaceAction ? "var(--workspace-action-height, 30px)" : compact ? "28px" : "42px",
+          padding: workspaceAction ? "0 10px" : compact ? "0 12px" : "0 14px",
+          borderRadius: workspaceAction ? "5px" : compact ? "9px" : "10px",
+          backgroundColor: workspaceAction ? "#0e2537" : compact ? "rgba(8, 26, 46, 0.72)" : "#f8fbff",
+          border: workspaceAction ? "1px solid rgba(144,184,208,.27)" : compact ? "1.5px solid rgba(120,170,245,0.72)" : "1px solid #d7dde5",
+          color: workspaceAction ? "#c9deec" : compact ? "#dbeafe" : "#0f172a",
+          fontSize: workspaceAction ? "11.5px" : compact ? "10px" : "13px",
+          fontWeight: workspaceAction ? 650 : compact ? 900 : 700,
           userSelect: "none",
           whiteSpace: "nowrap",
-          letterSpacing: compact ? "0.02em" : "0",
-          minWidth: compact ? "118px" : "auto",
+          letterSpacing: workspaceAction ? "0" : compact ? "0.02em" : "0",
+          minWidth: workspaceAction ? "0" : compact ? "118px" : "auto",
           width: fullWidth ? "100%" : "auto",
-          boxShadow: compact
+          boxShadow: workspaceAction ? "none" : compact
             ? "inset 0 1px 0 rgba(255,255,255,0.04), 0 0 0 1px rgba(120,170,245,0.12)"
             : "0 1px 0 rgba(255,255,255,0.8) inset, 0 8px 14px rgba(8,24,43,0.28), 0 0 0 1px rgba(144,179,224,0.2), 0 0 16px rgba(128,166,216,0.18)",
           transition: "filter 180ms ease-out, box-shadow 180ms ease-out, background-color 180ms ease-out",
@@ -158,6 +162,11 @@ export default function AddToCalendar({
           pointerEvents: "auto",
         }}
         onMouseEnter={(event) => {
+          if (workspaceAction) {
+            event.currentTarget.style.backgroundColor = "#1b3b51";
+            event.currentTarget.style.borderColor = "#83c9df";
+            return;
+          }
           if (compact) {
             event.currentTarget.style.backgroundColor = "rgba(194, 202, 214, 0.18)";
             event.currentTarget.style.borderColor = "rgba(196, 210, 230, 0.72)";
@@ -170,6 +179,11 @@ export default function AddToCalendar({
         }}
         onMouseLeave={(event) => {
           event.currentTarget.style.filter = "none";
+          if (workspaceAction) {
+            event.currentTarget.style.backgroundColor = "#0e2537";
+            event.currentTarget.style.borderColor = "rgba(144,184,208,.27)";
+            return;
+          }
           if (compact) {
             event.currentTarget.style.backgroundColor = "rgba(8, 26, 46, 0.72)";
             event.currentTarget.style.borderColor = "rgba(120,170,245,0.72)";
@@ -179,7 +193,7 @@ export default function AddToCalendar({
           event.currentTarget.style.boxShadow = "0 1px 0 rgba(255,255,255,0.8) inset, 0 8px 14px rgba(8,24,43,0.28), 0 0 0 1px rgba(144,179,224,0.2), 0 0 16px rgba(128,166,216,0.18)";
         }}
       >
-        {showIcon ? <span style={{ marginRight: "6px", opacity: 0.9 }}>📅</span> : null}
+        {triggerIcon ? <span aria-hidden="true" style={{ display: "inline-flex", marginRight: "7px" }}>{triggerIcon}</span> : showIcon ? <span style={{ marginRight: "6px", opacity: 0.9 }}>📅</span> : null}
         Add to Calendar
       </button>
 
