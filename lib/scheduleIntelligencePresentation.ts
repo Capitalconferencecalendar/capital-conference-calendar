@@ -16,7 +16,7 @@ function prose(value: string) {
 
 function phrase(values: string[]) {
   const items = values.map(prose);
-  return items.length === 2 ? `${items[0]}, along with ${items[1]}` : items.join(", ");
+  return items.length === 2 ? `${items[0]}, plus ${items[1]}` : items.join(", ");
 }
 
 export function scheduleIntelligenceGroups(event: IntelligenceFields) {
@@ -64,12 +64,12 @@ export function scheduleIntelligenceDetails(event: IntelligenceFields & Pick<Dis
   const eventAudience = unique(event.targetAudience)[0];
   const companyParticipants = unique(event.companyParticipants)[0];
   const summary: string[] = [];
-  if (focus) summary.push(`This conference centers on ${prose(focus)}${eventAudience ? ` for ${prose(eventAudience)}` : ""}.`);
-  else if (eventAudience) summary.push(`This conference identifies ${prose(eventAudience)} as its audience.`);
-  else if (format) summary.push(`This event is categorized as ${prose(format)}.`);
-  if (features.length && companyParticipants) summary.push(`Listed activities include ${phrase(features)}, with ${prose(companyParticipants)} identified as company participants.`);
-  else if (features.length) summary.push(`Listed activities include ${phrase(features)}.`);
-  else if (companyParticipants) summary.push(`Listed company participants include ${prose(companyParticipants)}.`);
+  const focusLabel = focus && /^multi-sector\s*\/\s*generalist$/i.test(focus) ? "multi-sector" : focus ? prose(focus) : null;
+  if (focusLabel || eventAudience) {
+    summary.push(`A ${focusLabel ? `${focusLabel} ` : ""}conference${eventAudience ? ` for ${prose(eventAudience)}` : ""}${features.length ? `, featuring ${phrase(features)}` : ""}.`);
+  } else if (features.length) summary.push(`This conference features ${phrase(features)}.`);
+  else if (format) summary.push(`This event is listed as ${format}.`);
+  if (companyParticipants) summary.push(`Listed company participants include ${prose(companyParticipants)}.`);
   return { audience, access, insight: genericInsight ? summary.join(" ") || null : sourceInsight };
 }
 

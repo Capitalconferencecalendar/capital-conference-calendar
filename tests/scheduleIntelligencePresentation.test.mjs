@@ -53,10 +53,10 @@ test("conference brief uses Events 2.0 fields and keeps audience and access sour
     { label: "Company Participants", values: ["Public Company Executives"] },
   ]);
   assert.deepEqual(details.access, ["Invitation Only"]);
-  assert.match(details.insight, /conference centers on public equities for investors/);
+  assert.match(details.insight, /A public equities conference for investors/);
   assert.match(details.insight, /company presentations/);
   assert.match(details.insight, /educational panels/);
-  assert.match(details.insight, /public company executives identified as company participants/);
+  assert.match(details.insight, /Listed company participants include public company executives/);
   assert.doesNotMatch(details.insight, /Available event context/);
   assert.doesNotMatch(details.insight, /classified as/);
 });
@@ -76,7 +76,7 @@ test("topic-style conference types do not become misleading prose or audience cl
     companyParticipants: "Public Company Executives",
     eventFeatures: "Company Presentations",
   });
-  assert.equal(details.insight, "This conference centers on multi-asset. Listed activities include company presentations, with public company executives identified as company participants.");
+  assert.equal(details.insight, "A multi-asset conference, featuring company presentations. Listed company participants include public company executives.");
   assert.deepEqual(details.audience, [
     { label: "Event Audience", values: [] },
     { label: "Company Participants", values: ["Public Company Executives"] },
@@ -89,7 +89,8 @@ test("feature taxonomy reads naturally without losing source distinctions", () =
     eventFeatures: "Panels / Education, Networking / Receptions",
     targetAudience: "Institutional Investors / Asset Managers",
   });
-  assert.match(details.insight, /educational panels, along with networking and receptions/);
+  assert.match(details.insight, /educational panels, plus networking and receptions/);
+  assert.match(details.insight, /^A multi-sector conference for institutional investors and asset managers/);
   assert.doesNotMatch(details.insight, /company participants/);
 });
 

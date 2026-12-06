@@ -685,21 +685,18 @@ export default function MyViewClient() {
                       {intelligence?.insight ? <div className={styles.intelligenceInsight}><h3><IntelligenceIcon kind="radar" /> CCD Insight</h3><p>{intelligence.insight}</p></div> : null}
                       {intelligence ? <div className={styles.intelligenceGroups}>
                         <div className={`${styles.intelligenceGroup} ${styles.characterPanel}`}>
-                          <h3><IntelligenceIcon kind="users" /> Our Participation</h3>
-                          <div className={styles.briefSection} role="group" aria-label="Who's attending">
-                            <div className={styles.briefSectionLabel}>Who&apos;s attending</div>
-                            <div className={styles.briefChoices}>
-                              <button type="button" className={`${styles.choiceChip} ${styles.choiceSelf} ${entry?.isSelfAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSelfAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSelfAttending: !current.isSelfAttending }))}>I&apos;m attending</button>
-                              <button type="button" className={`${styles.choiceChip} ${styles.choiceTeam} ${entry?.isTeamAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTeamAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTeamAttending: !current.isTeamAttending }))}>Team attending</button>
-                            </div>
+                          <h3><IntelligenceIcon kind="users" /> Attendance</h3>
+                          <div className={styles.briefStack} role="group" aria-label="Attendance">
+                            <button type="button" className={`${styles.briefAction} ${styles.choiceSelf} ${entry?.isSelfAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSelfAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSelfAttending: !current.isSelfAttending }))}><IntelligenceIcon kind="feature" /> I&apos;m attending</button>
+                            <button type="button" className={`${styles.briefAction} ${styles.choiceTeam} ${entry?.isTeamAttending ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTeamAttending)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTeamAttending: !current.isTeamAttending }))}><IntelligenceIcon kind="users" /> Team attending</button>
                           </div>
-                          <div className={styles.briefSection} role="group" aria-label="Our involvement">
-                            <div className={styles.briefSectionLabel}>Our Involvement</div>
-                            <div className={styles.briefChoices}>
-                              <button type="button" className={`${styles.choiceChip} ${styles.choiceSponsoring} ${entry?.isSponsoring ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSponsoring)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSponsoring: !current.isSponsoring }))}><IntelligenceIcon kind="layers" /> Sponsoring</button>
-                              <button type="button" className={`${styles.choiceChip} ${styles.choicePresenting} ${entry?.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isPresenting)} onClick={() => togglePlanning(id, (current) => ({ ...current, isPresenting: !current.isPresenting }))}><IntelligenceIcon kind="presentation" /> Presenting</button>
-                              <button type="button" className={`${styles.choiceChip} ${styles.choiceMeetings} ${entry?.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTakingMeetings)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTakingMeetings: !current.isTakingMeetings }))}><IntelligenceIcon kind="meeting" /> Taking meetings</button>
-                            </div>
+                        </div>
+                        <div className={`${styles.intelligenceGroup} ${styles.signalsPanel}`}>
+                          <h3><IntelligenceIcon kind="signal" /> Our Involvement</h3>
+                          <div className={styles.briefStack} role="group" aria-label="Our involvement">
+                            <button type="button" className={`${styles.briefAction} ${styles.choiceSponsoring} ${entry?.isSponsoring ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isSponsoring)} onClick={() => togglePlanning(id, (current) => ({ ...current, isSponsoring: !current.isSponsoring }))}><IntelligenceIcon kind="layers" /> Sponsoring</button>
+                            <button type="button" className={`${styles.briefAction} ${styles.choicePresenting} ${entry?.isPresenting ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isPresenting)} onClick={() => togglePlanning(id, (current) => ({ ...current, isPresenting: !current.isPresenting }))}><IntelligenceIcon kind="presentation" /> Presenting</button>
+                            <button type="button" className={`${styles.briefAction} ${styles.choiceMeetings} ${entry?.isTakingMeetings ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.isTakingMeetings)} onClick={() => togglePlanning(id, (current) => ({ ...current, isTakingMeetings: !current.isTakingMeetings }))}><IntelligenceIcon kind="meeting" /> Taking meetings</button>
                           </div>
                         </div>
                         <div className={`${styles.intelligenceGroup} ${styles.audiencePanel}`}>
@@ -707,7 +704,7 @@ export default function MyViewClient() {
                           <dl>{intelligence.audience.map((field) => <div className={styles.intelligenceField} key={field.label}><dt>{field.label}</dt><dd>{field.values.join(", ") || "Not listed"}</dd></div>)}</dl>
                           <div className={styles.briefSection} role="group" aria-label="Looking to meet">
                             <div className={styles.briefSectionLabel}>Looking to Meet</div>
-                            <div className={styles.briefChoices}>{meetingAudiences.map(({ value, label }) => <button type="button" key={value} className={`${styles.choiceChip} ${styles.choiceMeeting} ${entry?.targetAudiences.includes(value) ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.targetAudiences.includes(value))} onClick={() => togglePlanning(id, (current) => ({ ...current, targetAudiences: current.targetAudiences.includes(value) ? current.targetAudiences.filter((item) => item !== value) : [...current.targetAudiences, value] }))}>{label}</button>)}</div>
+                            <div className={styles.briefAudienceGrid}>{meetingAudiences.map(({ value, label }) => <button type="button" key={value} className={`${styles.briefAction} ${styles.choiceMeeting} ${entry?.targetAudiences.includes(value) ? styles.choiceSelected : ""}`} aria-pressed={Boolean(entry?.targetAudiences.includes(value))} onClick={() => togglePlanning(id, (current) => ({ ...current, targetAudiences: current.targetAudiences.includes(value) ? current.targetAudiences.filter((item) => item !== value) : [...current.targetAudiences, value] }))}>{label}</button>)}</div>
                           </div>
                           {intelligence.access.length ? <dl><div className={styles.intelligenceField}><dt>Access Model</dt><dd className={styles.accessValues}>{intelligence.access.map((value) => <span className={/open registration/i.test(value) ? styles.accessOpen : /invitation only/i.test(value) ? styles.accessInvite : /professional|qualified/i.test(value) ? styles.accessQualified : styles.accessNeutral} key={value}>{value}</span>)}</dd></div></dl> : null}
                         </div>
