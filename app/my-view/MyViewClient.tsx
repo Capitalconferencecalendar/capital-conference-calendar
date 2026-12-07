@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddToCalendar from "../components/AddToCalendar";
 import ControlPanel from "../components/platform/ControlPanel";
+import DiscoveryEventCard from "../components/platform/DiscoveryEventCard";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
+import { buildEventLink, discoveryCardTags, toDateRangeParts, uniqueTrackedEventIds } from "../../lib/discoveryCardHelpers";
+import type { DiscoveryCardMarketContext } from "../../lib/discoveryCardMarketContext";
+import type { SavedViewFilters } from "../../lib/supabase/useSavedViews";
 import { useEventSchedule, type ScheduleParticipation } from "../../lib/supabase/useEventSchedule";
 import { audienceMarks, participationMarks, selectedAudienceMarks, selectedParticipationMarks } from "../../lib/schedulePlanningMarks";
 import { PlanningGlyph, PlanningMark, planningTone } from "../components/platform/SchedulePlanningMark";
@@ -20,6 +24,7 @@ import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
+type ListCardsResponse = { events: DiscoveryEvent[]; marketContext: Record<string, DiscoveryCardMarketContext> };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
 type ScheduleFilter = "all" | "self" | "team" | "sponsoring" | "presenting" | "meetings";
 type PlanningSection = "attendance" | "audience";
@@ -225,12 +230,19 @@ export default function MyViewClient() {
   const [railActionMessage, setRailActionMessage] = useState("");
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const [selectedScheduleIds, setSelectedScheduleIds] = useState<Set<string>>(new Set());
+  const [selectedListIds, setSelectedListIds] = useState<Set<string>>(new Set());
   const selectionOwner = useRef<string | null>(null);
   const [scheduleDisplay, setScheduleDisplay] = useState<"compact" | "detailed">("compact");
   const [expandedScheduleIds, setExpandedScheduleIds] = useState<Set<string>>(new Set());
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
   const [listDetails, setListDetails] = useState<Map<string, DiscoveryEvent>>(new Map());
+  const [listMarketContext, setListMarketContext] = useState<Record<string, DiscoveryCardMarketContext>>({});
   const [listDetailStatus, setListDetailStatus] = useState<DetailStatus>("idle");
+  const [listHydrationRequested, setListHydrationRequested] = useState(false);
+  const loadedListIdsKey = useRef("");
+  const listHydrationEpoch = useRef(0);
+  const [hoveredListCardId, setHoveredListCardId] = useState<string | null>(null);
+  const firstListCardRef = useRef<HTMLElement | null>(null);
   const [planningTarget, setPlanningTarget] = useState<{ eventId: string; section: PlanningSection } | null>(null);
   const [promoting, setPromoting] = useState<{ listId: string; eventId: string } | null>(null);
   const [participationDraft, setParticipationDraft] = useState<ScheduleParticipation>(blankParticipation);
@@ -238,6 +250,9 @@ export default function MyViewClient() {
   const pendingPlanning = useRef(new Map<string, ScheduleParticipation>());
   const [actionBusy, setActionBusy] = useState(false);
   const eventIdsKey = eventIds.join("\0");
+  const allListEventIds = useMemo(() => uniqueTrackedEventIds(lists), [lists]);
+  const allListEventIdsKey = allListEventIds.join("\0");
+  const selectedEventIds = new Set([...selectedScheduleIds, ...selectedListIds]);
 
   useEffect(() => { detailsRef.current = details; }, [details]);
 
@@ -267,6 +282,13 @@ export default function MyViewClient() {
       const nextOwner = session?.user.id || null;
       if (event === "SIGNED_OUT" || (selectionOwner.current && nextOwner !== selectionOwner.current)) {
         setSelectedScheduleIds(new Set());
+        setSelectedListIds(new Set());
+        listHydrationEpoch.current += 1;
+        loadedListIdsKey.current = "";
+        setListDetails(new Map());
+        setListMarketContext({});
+        setListDetailStatus("idle");
+        setListHydrationRequested(false);
         detailsRef.current = new Map();
         setDetails(new Map());
         setDetailStatus("idle");
@@ -285,9 +307,18 @@ export default function MyViewClient() {
     });
   }, [eventIds, scheduleStatus]);
 
+  useEffect(() => {
+    if (listsStatus !== "ready") return;
+    const currentIds = new Set(allListEventIds);
+    setSelectedListIds((previous) => {
+      const next = new Set([...previous].filter((id) => currentIds.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [allListEventIdsKey, listsStatus]);
+
   const shareScheduleSelection = () => {
-    const selected = [...selectedScheduleIds].flatMap((id) => details.get(id) ? [details.get(id)!] : []);
-    if (selected.length !== selectedScheduleIds.size) {
+    const selected = [...selectedEventIds].flatMap((id) => details.get(id) || listDetails.get(id) ? [details.get(id) || listDetails.get(id)!] : []);
+    if (selected.length !== selectedEventIds.size) {
       setRailActionMessage("Selected event details are still loading or unavailable to share.");
       return;
     }
@@ -298,6 +329,7 @@ export default function MyViewClient() {
     }
     window.location.href = mailto;
     setSelectedScheduleIds(new Set());
+    setSelectedListIds(new Set());
   };
 
   const openCalendarFeed = (platform: "Google" | "Apple" | "Outlook") => {
@@ -367,35 +399,70 @@ export default function MyViewClient() {
     return () => controller.abort();
   }, [scheduleStatus, eventIdsKey, readRevision, detailRetry]);
 
-  const expandedList = lists.find((list) => list.id === expandedListId);
-  const expandedEventIds = expandedList?.eventIds;
   useEffect(() => {
-    if (!expandedEventIds?.length) {
-      setListDetails(new Map());
-      setListDetailStatus("idle");
-      return;
-    }
+    if (listsStatus !== "ready" || !listHydrationRequested || !allListEventIds.length || loadedListIdsKey.current === allListEventIdsKey) return;
     const controller = new AbortController();
+    const epoch = listHydrationEpoch.current;
     setListDetailStatus("loading");
     async function hydrateList(ids: string[]) {
       try {
         const found = new Map<string, DiscoveryEvent>();
-        for (let offset = 0; offset < ids.length; offset += 25) {
-          const params = new URLSearchParams({ schedule: "1", limit: "30" });
-          ids.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
+        const context: Record<string, DiscoveryCardMarketContext> = {};
+        for (let offset = 0; offset < ids.length; offset += 100) {
+          const params = new URLSearchParams({ listCards: "1" });
+          ids.slice(offset, offset + 100).forEach((id) => params.append("eventId", id));
           const response = await fetch(`/api/events?${params}`, { signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error("Could not load tracked events.");
-          const page = await response.json() as EventPage;
+          const page = await response.json() as ListCardsResponse;
           page.events.forEach((event) => found.set(event.id, event));
+          Object.assign(context, page.marketContext);
         }
-        if (!controller.signal.aborted) { setListDetails(found); setListDetailStatus("ready"); }
+        if (!controller.signal.aborted && epoch === listHydrationEpoch.current) {
+          loadedListIdsKey.current = ids.join("\0");
+          setListDetails(found);
+          setListMarketContext(context);
+          setListDetailStatus("ready");
+        }
       } catch {
-        if (!controller.signal.aborted) setListDetailStatus("error");
+        if (!controller.signal.aborted && epoch === listHydrationEpoch.current) setListDetailStatus("error");
       }
     }
-    void hydrateList(expandedEventIds);
+    void hydrateList(allListEventIds);
     return () => controller.abort();
-  }, [expandedEventIds]);
+  }, [listsStatus, listHydrationRequested, allListEventIdsKey]);
+
+  const toggleListSelection = (id: string) => {
+    if (selectedEventIds.has(id)) {
+      setSelectedScheduleIds((previous) => {
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
+      setSelectedListIds((previous) => {
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
+    } else {
+      setSelectedListIds((previous) => new Set(previous).add(id));
+    }
+  };
+
+  const openListResearch = (params: URLSearchParams) => {
+    window.open(`/discovery?${params}`, "_blank", "noopener,noreferrer");
+  };
+  const openListRange = (from: string, to: string, city?: string, theme?: string) => {
+    const params = new URLSearchParams({ fromDate: from, toDate: to });
+    if (city) params.append("city", city);
+    if (theme) params.append("industry", theme);
+    openListResearch(params);
+  };
+  const openListClassification = (key: Exclude<keyof SavedViewFilters, "dateRange">, value: string) => {
+    const queryKey = key === "sectorThemes" ? "industry" : key === "marketFocus" ? "investmentFocus" : key;
+    const params = new URLSearchParams();
+    params.append(queryKey, value);
+    openListResearch(params);
+  };
 
   const detailRows = useMemo(() => eventIds.map((id) => ({ id, event: details.get(id) })), [eventIds, details]);
   const scheduleEntriesById = useMemo(() => new Map(entries.map((entry) => [entry.eventId, entry])), [entries]);
@@ -729,7 +796,7 @@ export default function MyViewClient() {
             listsStatus === "ready" ? lists.map((list) => <div className={styles.listBlock} key={list.id}>
               <div className={styles.row}>
                 <div className={styles.rowMain}>
-                  <button className={styles.listToggle} type="button" aria-expanded={expandedListId === list.id} onClick={() => setExpandedListId(expandedListId === list.id ? null : list.id)}>{list.name} <span aria-hidden="true">{expandedListId === list.id ? "▾" : "▸"}</span></button>
+                  <button className={styles.listToggle} type="button" aria-expanded={expandedListId === list.id} onClick={() => { setListHydrationRequested(true); setExpandedListId(expandedListId === list.id ? null : list.id); }}>{list.name} <span aria-hidden="true">{expandedListId === list.id ? "▾" : "▸"}</span></button>
                   <div className={styles.rowMeta}>{list.eventIds.length} tracked events{list.createdAt ? ` · Created ${savedDate(list.createdAt)}` : ""}</div>
                 </div>
                 <Link className={styles.rowAction} href={`/discovery?savedList=${encodeURIComponent(list.id)}`}>Load list</Link>
@@ -738,14 +805,39 @@ export default function MyViewClient() {
                 {!list.eventIds.length ? <div className={styles.state}>No tracked events in this list.</div> :
                   (listDetailStatus === "loading" || listDetailStatus === "idle") ? <div className={styles.state}>Loading tracked events...</div> :
                   listDetailStatus === "error" ? <div className={styles.state}>Could not load event details. The list is unchanged.</div> :
-                  list.eventIds.map((id) => {
+                  list.eventIds.map((id, index) => {
                     const event = listDetails.get(id);
                     const scheduled = eventIds.includes(id);
+                    const context = listMarketContext[id];
+                    const parts = event ? toDateRangeParts(event.startDate, event.endDate) : null;
+                    const isMultiDay = Boolean(parts?.dayRange.includes("–"));
+                    const cityLabel = event ? [event.city, event.state].filter(Boolean).join(", ") : "";
+                    const venue = (event?.venue || "").trim();
+                    const normalizedVenue = venue.toLowerCase().replace(/[^a-z0-9]/g, "");
+                    const normalizedCity = cityLabel.toLowerCase().replace(/[^a-z0-9]/g, "");
+                    const venueLine = venue && normalizedVenue && normalizedCity && !normalizedCity.includes(normalizedVenue) && !normalizedVenue.includes(normalizedCity) ? venue : "";
                     return <div className={styles.listEvent} key={id}>
-                      <div className={styles.rowMain}>
-                        <div className={styles.rowTitle}>{event?.title || "Conference details unavailable"}</div>
-                        <div className={styles.rowMeta}>{event ? [dateLabel(event.startDate), [event.city, event.state || event.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : "This tracked event is not in the current approved event index. It remains in your list."}</div>
-                      </div>
+                      {event && context && parts ? <DiscoveryEventCard
+                        e={event} index={index} selected={selectedEventIds.has(id)} scheduled={scheduled}
+                        isHot={context.isHot} isCluster={context.isCluster} isFeatured={context.isFeatured}
+                        parts={parts} isMultiDay={isMultiDay}
+                        dayRangeDisplay={isMultiDay ? parts.dayRange.replace("–", " – ") : parts.dayRange}
+                        dowRangeDisplay={isMultiDay ? parts.dowRange.replace("–", " – ") : parts.dowRange}
+                        eventYear={new Date(`${event.startDate}T00:00:00Z`).getUTCFullYear()}
+                        visibleBadges={context.visibleBadges} cityLabel={cityLabel} venueLine={venueLine}
+                        signalAccent={context.signalAccent} marketSignal={context.marketSignal}
+                        relatedLine={context.relatedLine} hasRelatedMarketView={context.hasRelatedMarketView}
+                        sameCityWeekCount={context.sameCityWeekCount} themeTags={(event.industry || "").split(",").map((tag) => tag.trim()).filter(Boolean)}
+                        externalUrl={buildEventLink(event)} classificationDisplayTags={discoveryCardTags(event)}
+                        matchedHotWeek={context.matchedHotWeek} weekStart={context.weekStart} matchedCluster={context.matchedCluster}
+                        hoveredCardId={hoveredListCardId} setHoveredCardId={setHoveredListCardId}
+                        focusedEventId={null} firstResultCardRef={firstListCardRef}
+                        onCardSelect={() => toggleListSelection(id)} onToggleSelect={toggleListSelection}
+                        onHotWeek={(from, to) => openListRange(from, to)}
+                        onCluster={(from, to, city) => openListRange(from, to, city)}
+                        onRelated={openListRange} onClassification={openListClassification}
+                        isClassificationActive={() => false}
+                      /> : <div className={styles.state}>Conference details unavailable. This event remains in your list.</div>}
                       <div className={styles.rowActions}>
                         {scheduled ? <><span className={styles.inSchedule}>In Schedule</span><button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => void removeTrackedScheduled(list.id, id)}>Remove from list</button></> :
                           <button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => beginPromotion(list.id, id)}>Add to Schedule</button>}
@@ -775,7 +867,7 @@ export default function MyViewClient() {
       <ControlPanel
           description="Export, save, sync, and manage selected conferences."
           syncDescription="Sync the approved conference index. Your personal schedule is separate."
-          selectedCount={selectedScheduleIds.size}
+          selectedCount={selectedEventIds.size}
           quickActionsMessage={railActionMessage || undefined}
           calendarPlatforms={[
             { label: "Google", brand: "google", onClick: () => openCalendarFeed("Google") },
@@ -783,8 +875,8 @@ export default function MyViewClient() {
             { label: "Outlook", brand: "outlook", onClick: () => openCalendarFeed("Outlook") },
           ]}
           quickActions={[
-            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: selectedScheduleIds.size ? "Deselect scheduled events." : "Open an unfiltered Discovery view.", onClick: () => selectedScheduleIds.size ? setSelectedScheduleIds(new Set()) : openDiscovery() },
-            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Open an email draft with links to selected scheduled events.", disabled: !selectedScheduleIds.size, onClick: shareScheduleSelection },
+            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: selectedEventIds.size ? "Deselect events." : "Open an unfiltered Discovery view.", onClick: () => selectedEventIds.size ? (setSelectedScheduleIds(new Set()), setSelectedListIds(new Set())) : openDiscovery() },
+            { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Open an email draft with links to selected events.", disabled: !selectedEventIds.size, onClick: shareScheduleSelection },
             { label: "Save Market View", kind: "saveView", accent: "#68d5c3", description: "Open Market View to save its current filters.", onClick: () => window.location.assign("/market-view") },
             { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Select event cards in Discovery to save them.", onClick: () => setRailActionMessage("Select event cards in Discovery to save them to a list.") },
             { label: "Add to Schedule", kind: "schedule", accent: "#51d6c6", description: "Select event cards in Discovery to add them to your schedule.", onClick: () => setRailActionMessage("Select event cards in Discovery to add them to your schedule.") },

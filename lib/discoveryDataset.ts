@@ -2,6 +2,7 @@ import "server-only";
 import type { MarketViewIntelligence } from "./marketViewIntelligence";
 import type { InternalMarketIntelligence } from "./internalMarketIntelligence";
 import { eventIntelligenceRead } from "./internalMarketIntelligence";
+import { buildDiscoveryCardMarketContext } from "./discoveryCardMarketContext";
 
 export type DiscoveryEvent = {
   id: string;
@@ -1324,6 +1325,14 @@ export async function getApprovedEventsByIds(ids: string[]): Promise<DiscoveryEv
   const selected = new Set(ids);
   const events = await fetchApprovedEvents();
   return events.filter((event) => selected.has(event.id)).map((event) => toPublicEvent(event, true));
+}
+
+export async function getApprovedListCardsByIds(ids: string[]) {
+  const uniqueIds = [...new Set(ids)];
+  const approvedEvents = await fetchApprovedEvents();
+  const selected = new Set(uniqueIds);
+  const events = approvedEvents.filter((event) => selected.has(event.id)).map((event) => toPublicEvent(event, true));
+  return { events, marketContext: buildDiscoveryCardMarketContext(approvedEvents, uniqueIds) };
 }
 
 export async function getApprovedScheduleDetailsByIds(ids: string[]): Promise<DiscoveryEvent[]> {

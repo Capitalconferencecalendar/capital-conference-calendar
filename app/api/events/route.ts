@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getApprovedScheduleDetailsByIds, getDiscoveryPage, type DiscoveryQuery } from "../../../lib/discoveryDataset";
+import { getApprovedListCardsByIds, getApprovedScheduleDetailsByIds, getDiscoveryPage, type DiscoveryQuery } from "../../../lib/discoveryDataset";
 import { getOrCreateDiscoverySession, limitDiscoveryRequest } from "../../../lib/discoveryRateLimit";
 
 const LOAD_MORE_INCREMENT = 20;
@@ -39,6 +39,19 @@ export async function GET(request: NextRequest) {
 
   try {
     const params = request.nextUrl.searchParams;
+    if (params.get("listCards") === "1") {
+      const ids = values(params, "eventId");
+      if (!ids.length || ids.length > 100 || ids.some((id) => !/^rec[A-Za-z0-9]{14}$/.test(id))) {
+        const response = NextResponse.json({ error: "Invalid conference IDs." }, { status: 400 });
+        response.cookies.set(sessionCookie.name, sessionCookie.value, sessionCookie.options);
+        return response;
+      }
+      const response = NextResponse.json(await getApprovedListCardsByIds(ids), {
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+      });
+      response.cookies.set(sessionCookie.name, sessionCookie.value, sessionCookie.options);
+      return response;
+    }
     if (params.get("scheduleDetails") === "1") {
       const ids = values(params, "eventId");
       if (!ids.length || ids.length > 25 || ids.some((id) => !/^rec[A-Za-z0-9]{14}$/.test(id))) {
