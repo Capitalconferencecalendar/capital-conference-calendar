@@ -39,12 +39,13 @@ const scheduleFilters: { key: ScheduleFilter; label: string; markKey?: (typeof p
   { key: "presenting", label: "Presenting", markKey: "isPresenting", matches: (entry) => entry.isPresenting },
   { key: "meetings", label: "Taking meetings", markKey: "isTakingMeetings", matches: (entry) => entry.isTakingMeetings },
 ];
-type ToolbarIconKind = "table" | "list" | "expand" | "collapse" | "all";
+type ToolbarIconKind = "table" | "list" | "cards" | "expand" | "collapse" | "all";
 
 function ToolbarIcon({ kind }: { kind: ToolbarIconKind }) {
   const paths = {
     table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11M15 9v11" /></>,
     list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2" /></>,
+    cards: <><rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="18" height="7" rx="1.5" /></>,
     expand: <><path d="m6 7 6 6 6-6M6 14l6 6 6-6" /></>,
     collapse: <><path d="m6 10 6-6 6 6M6 17l6-6 6 6" /></>,
     all: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
@@ -234,7 +235,9 @@ export default function MyViewClient() {
   const selectionOwner = useRef<string | null>(null);
   const [scheduleDisplay, setScheduleDisplay] = useState<"compact" | "detailed">("compact");
   const [expandedScheduleIds, setExpandedScheduleIds] = useState<Set<string>>(new Set());
-  const [expandedListId, setExpandedListId] = useState<string | null>(null);
+  const [expandedListIds, setExpandedListIds] = useState<Set<string>>(new Set());
+  const [listDisplay, setListDisplay] = useState<"compact" | "detailed">("compact");
+  const [expandedListCardKeys, setExpandedListCardKeys] = useState<Set<string>>(new Set());
   const [listDetails, setListDetails] = useState<Map<string, DiscoveryEvent>>(new Map());
   const [listMarketContext, setListMarketContext] = useState<Record<string, DiscoveryCardMarketContext>>({});
   const [listDetailStatus, setListDetailStatus] = useState<DetailStatus>("idle");
@@ -283,6 +286,8 @@ export default function MyViewClient() {
       if (event === "SIGNED_OUT" || (selectionOwner.current && nextOwner !== selectionOwner.current)) {
         setSelectedScheduleIds(new Set());
         setSelectedListIds(new Set());
+        setExpandedListIds(new Set());
+        setExpandedListCardKeys(new Set());
         listHydrationEpoch.current += 1;
         loadedListIdsKey.current = "";
         setListDetails(new Map());
@@ -793,15 +798,26 @@ export default function MyViewClient() {
           {listsStatus === "loading" ? <div className={styles.state}>Loading your lists...</div> :
             listsStatus === "error" ? <div className={styles.state}>{listsError}<button className={styles.retry} type="button" onClick={() => void refreshLists()}>Retry</button></div> :
             listsStatus === "ready" && !lists.length ? <div className={styles.state}>No saved lists yet. <Link href="/discovery">Select events in Discovery</Link> to create one.</div> :
-            listsStatus === "ready" ? lists.map((list) => <div className={styles.listBlock} key={list.id}>
+            listsStatus === "ready" ? <>
+              <div className={styles.listToolbar}>
+                <div className={styles.displayMode} role="group" aria-label="Saved lists display">
+                  <button type="button" aria-pressed={listDisplay === "compact"} onClick={() => setListDisplay("compact")}><ToolbarIcon kind="cards" />Compact</button>
+                  <button type="button" aria-pressed={listDisplay === "detailed"} onClick={() => setListDisplay("detailed")}><ToolbarIcon kind="list" />Detailed</button>
+                </div>
+                {listDisplay === "compact" ? <div className={styles.expandUtilities}>
+                  <button type="button" onClick={() => setExpandedListCardKeys(new Set(lists.flatMap((list) => list.eventIds.map((id) => `${list.id}:${id}`))))}><ToolbarIcon kind="expand" />Expand All</button>
+                  <button type="button" onClick={() => setExpandedListCardKeys(new Set())}><ToolbarIcon kind="collapse" />Collapse All</button>
+                </div> : null}
+              </div>
+              {lists.map((list) => <div className={styles.listBlock} key={list.id}>
               <div className={styles.row}>
                 <div className={styles.rowMain}>
-                  <button className={styles.listToggle} type="button" aria-expanded={expandedListId === list.id} onClick={() => { setListHydrationRequested(true); setExpandedListId(expandedListId === list.id ? null : list.id); }}>{list.name} <span aria-hidden="true">{expandedListId === list.id ? "▾" : "▸"}</span></button>
+                  <button className={styles.listToggle} type="button" aria-expanded={expandedListIds.has(list.id)} onClick={() => { setListHydrationRequested(true); setExpandedListIds((previous) => { const next = new Set(previous); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next; }); }}>{list.name} <span aria-hidden="true">{expandedListIds.has(list.id) ? "▾" : "▸"}</span></button>
                   <div className={styles.rowMeta}>{list.eventIds.length} tracked events{list.createdAt ? ` · Created ${savedDate(list.createdAt)}` : ""}</div>
                 </div>
                 <Link className={styles.rowAction} href={`/discovery?savedList=${encodeURIComponent(list.id)}`}>Load list</Link>
               </div>
-              {expandedListId === list.id ? <div className={styles.listEvents}>
+              {expandedListIds.has(list.id) ? <div className={styles.listEvents} data-display={listDisplay}>
                 {!list.eventIds.length ? <div className={styles.state}>No tracked events in this list.</div> :
                   (listDetailStatus === "loading" || listDetailStatus === "idle") ? <div className={styles.state}>Loading tracked events...</div> :
                   listDetailStatus === "error" ? <div className={styles.state}>Could not load event details. The list is unchanged.</div> :
@@ -818,6 +834,9 @@ export default function MyViewClient() {
                     const venueLine = venue && normalizedVenue && normalizedCity && !normalizedCity.includes(normalizedVenue) && !normalizedVenue.includes(normalizedCity) ? venue : "";
                     return <div className={styles.listEvent} key={id}>
                       {event && context && parts ? <DiscoveryEventCard
+                        savedListCard
+                        variant={listDisplay === "detailed" || expandedListCardKeys.has(`${list.id}:${id}`) ? "detailed" : "compact"}
+                        onToggleExpanded={listDisplay === "compact" ? () => setExpandedListCardKeys((previous) => { const next = new Set(previous); const key = `${list.id}:${id}`; if (next.has(key)) next.delete(key); else next.add(key); return next; }) : undefined}
                         e={event} index={index} selected={selectedEventIds.has(id)} scheduled={scheduled}
                         isHot={context.isHot} isCluster={context.isCluster} isFeatured={context.isFeatured}
                         parts={parts} isMultiDay={isMultiDay}
@@ -847,7 +866,8 @@ export default function MyViewClient() {
                   })}
                 {participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
               </div> : null}
-            </div>) : null}
+            </div>)}
+            </> : null}
         </Section>
 
         <Section id="my-market-views" title="My Market Views" description="Return to your saved conference searches and market filters." icon="bookmark" tone="purple" count={countLabel(viewsStatus, views.length, "views")} open={viewsOpen} onToggle={() => setViewsOpen((value) => !value)}>

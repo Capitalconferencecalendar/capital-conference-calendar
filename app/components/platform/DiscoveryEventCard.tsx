@@ -11,6 +11,9 @@ export type CardBadge = { label: string; tone: "hot" | "cluster" | "theme" };
 export type CardTag = { label: string; filterKey: Exclude<keyof SavedViewFilters, "dateRange">; filterLabel: string };
 export type CardCluster = { label: string; weekStart: string; weekEnd: string };
 export type DiscoveryEventCardProps = {
+  variant?: "compact" | "detailed";
+  savedListCard?: boolean;
+  onToggleExpanded?: () => void;
   e: WorkspaceEvent; index: number; selected: boolean; scheduled: boolean; isHot: boolean; isCluster: boolean; isFeatured: boolean;
   parts: { month: string }; isMultiDay: boolean; dayRangeDisplay: string; dowRangeDisplay: string; eventYear: number;
   visibleBadges: CardBadge[]; cityLabel: string; venueLine: string; signalAccent: string; marketSignal: string;
@@ -26,12 +29,38 @@ export type DiscoveryEventCardProps = {
   isClassificationActive: (key: Exclude<keyof SavedViewFilters, "dateRange">, value: string) => boolean;
 };
 
+function CardDateBlock({ parts, isMultiDay, dayRangeDisplay, dowRangeDisplay, eventYear, isHot, isCluster, compact = false }: {
+  parts: { month: string }; isMultiDay: boolean; dayRangeDisplay: string; dowRangeDisplay: string;
+  eventYear: number; isHot: boolean; isCluster: boolean; compact?: boolean;
+}) {
+  return <span style={{
+    display: "inline-grid", placeItems: "center", width: compact ? "54px" : "74px", height: compact ? "60px" : "90px",
+    borderRadius: compact ? "9px" : "12px",
+    background: isHot ? "linear-gradient(180deg, rgba(156,110,78,0.8), rgba(76,52,40,0.84))"
+      : isCluster ? "linear-gradient(180deg, rgba(142,82,100,0.82), rgba(72,42,54,0.86))"
+      : "linear-gradient(180deg, rgba(56,87,133,0.64), rgba(26,44,70,0.76))",
+    border: isCluster ? "1px solid rgba(170,106,126,0.42)" : "1px solid rgba(120,141,166,0.3)",
+    padding: compact ? "4px 0" : "6px 0 5px", justifySelf: "center",
+  }}>
+    <span style={{ fontSize: compact ? "9px" : "11px", color: "#c8d6e8", fontWeight: 800, letterSpacing: "0.04em", lineHeight: 1 }}>{parts.month}</span>
+    <span style={{ fontSize: compact ? "16px" : isMultiDay ? "19px" : "20px", color: "#f2f7fd", lineHeight: 1,
+      fontWeight: isMultiDay ? 760 : 800, fontVariantNumeric: "tabular-nums", letterSpacing: isMultiDay ? "-0.01em" : "0" }}>
+      {dayRangeDisplay}
+    </span>
+    <span style={{ fontSize: compact ? "8px" : "10px", color: "#afc3db", fontWeight: 700, lineHeight: 1, letterSpacing: "0.03em" }}>{Number.isFinite(eventYear) ? eventYear : ""}</span>
+    {!compact ? <span style={{ width: "46px", height: "1px", background: "rgba(196,216,238,0.18)", margin: "2px 0 1px", display: "block" }} /> : null}
+    {!compact ? <span style={{ fontSize: "9px", color: "#bfd0e4", fontWeight: isMultiDay ? 650 : 700,
+      letterSpacing: "0.03em", lineHeight: 1.05, textAlign: "center", padding: "0 6px" }}>{dowRangeDisplay}</span> : null}
+  </span>;
+}
+
 export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
   const { e, index, selected, scheduled, isHot, isCluster, isFeatured, parts, isMultiDay, dayRangeDisplay, dowRangeDisplay, eventYear, visibleBadges, cityLabel, venueLine, signalAccent, marketSignal, relatedLine, hasRelatedMarketView, sameCityWeekCount, themeTags, externalUrl, classificationDisplayTags, matchedHotWeek, weekStart, matchedCluster, hoveredCardId, setHoveredCardId, focusedEventId, firstResultCardRef, onCardSelect, onToggleSelect, onHotWeek, onCluster, onRelated, onClassification, isClassificationActive } = props;
+  const compact = props.variant === "compact";
   return (
               <article
                 id={`event-card-${e.id}`}
-                className="ccc-workspace-event-card event-card"
+                className={`ccc-workspace-event-card event-card${props.savedListCard ? ` saved-list-card ${compact ? "saved-list-card--compact" : "saved-list-card--detailed"}` : ""}`}
                 key={e.id}
                 ref={e.id === focusedEventId || (!focusedEventId && index === 0) ? firstResultCardRef : null}
                 onMouseEnter={() => setHoveredCardId(e.id)}
@@ -51,13 +80,13 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                         ? "rgba(152,84,102,0.16)"
                         : "rgba(101,131,168,0.09)"
                   } 0%, rgba(8,22,36,0.04) 42%, rgba(8,22,36,0) 70%), radial-gradient(70% 80% at 42% 52%, rgba(28,62,96,0.1) 0%, rgba(10,24,40,0.02) 56%, rgba(10,24,40,0) 82%), linear-gradient(132deg, rgba(14,30,50,0.22) 8%, rgba(9,23,39,0.03) 40%, rgba(8,20,36,0.16) 100%), linear-gradient(180deg, rgba(12,30,50,0.95) 0%, rgba(9,24,41,0.97) 100%)`,
-                  padding: "14px 16px",
-                  minHeight: "148px",
+                  padding: compact ? "8px 12px" : "14px 16px",
+                  minHeight: compact ? "76px" : "148px",
                   height: "auto",
                   display: "grid",
-                  gridTemplateColumns: "150px minmax(0, 1fr) 318px",
-                  columnGap: "10px",
-                  alignItems: "stretch",
+                  gridTemplateColumns: compact ? "58px minmax(0, 1fr) 72px" : "150px minmax(0, 1fr) 318px",
+                  columnGap: compact ? "12px" : "10px",
+                  alignItems: compact ? "center" : "stretch",
                   overflow: "hidden",
                   transform: hoveredCardId === e.id ? "translateY(-1px)" : "translateY(0)",
                   transition: "transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out, filter 180ms ease-out, background 180ms ease-out",
@@ -72,6 +101,17 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                       : "inset 0 1px 0 rgba(255,255,255,0.03), inset 0 -7px 12px rgba(3,11,20,0.22), 0 5px 10px rgba(4,15,29,0.2)",
                 }}
               >
+                {compact ? <>
+                  <CardDateBlock {...{ parts, isMultiDay, dayRangeDisplay, dowRangeDisplay, eventYear, isHot, isCluster }} compact />
+                  <div style={{ minWidth: 0, display: "grid", alignContent: "center", gap: "3px" }}>
+                    <div style={{ color: "#fbfeff", fontSize: "15px", lineHeight: 1.2, fontWeight: 720, overflowWrap: "anywhere" }}>{e.title}</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 8px", minWidth: 0, fontSize: "11px", lineHeight: 1.25 }}>
+                      <span style={{ color: "#7fc1ff", fontWeight: 650 }}>{cityLabel || "Location TBD"}</span>
+                      <span style={{ color: "rgba(172,192,214,0.74)" }}>{e.organizer || "Organizer TBD"}</span>
+                    </div>
+                  </div>
+                  <div aria-hidden="true" />
+                </> : <>
                 {scheduled ? <span aria-hidden="true" style={{ position: "absolute", left: "1px", top: "14px", bottom: "14px", width: "15px", color: "#d7fcff", fontSize: "9px", fontWeight: 950, letterSpacing: "0.11em", writingMode: "vertical-rl", transform: "rotate(180deg)", textAlign: "center", textShadow: "0 1px 6px rgba(8,63,77,0.82)", zIndex: 2 }}>SCHEDULED</span> : null}
                 <div style={{ borderRight: "1px solid rgba(108,128,152,0.013)", paddingRight: "8px", display: "grid", alignContent: "start", gap: "4px", minHeight: 0 }}>
                   <div
@@ -95,60 +135,7 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                                 : "radial-gradient(circle, rgba(101,130,172,0.28) 0%, rgba(101,130,172,0) 72%)",
                     }}
                   />
-                  <span
-                    style={{
-                      display: "inline-grid",
-                      placeItems: "center",
-                      width: "74px",
-                      height: "90px",
-                      borderRadius: "12px",
-                      background: isHot
-                        ? "linear-gradient(180deg, rgba(156,110,78,0.8), rgba(76,52,40,0.84))"
-                        : isCluster
-                          ? "linear-gradient(180deg, rgba(142,82,100,0.82), rgba(72,42,54,0.86))"
-                          : "linear-gradient(180deg, rgba(56,87,133,0.64), rgba(26,44,70,0.76))",
-                      border: isCluster ? "1px solid rgba(170,106,126,0.42)" : "1px solid rgba(120,141,166,0.3)",
-                      padding: "6px 0 5px",
-                      justifySelf: "center",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", color: "#c8d6e8", fontWeight: 800, letterSpacing: "0.04em", lineHeight: 1 }}>{parts.month}</span>
-                    <span
-                      style={{
-                        fontSize: isMultiDay ? "19px" : "20px",
-                        color: "#f2f7fd",
-                        lineHeight: 1,
-                        fontWeight: isMultiDay ? 760 : 800,
-                        fontVariantNumeric: "tabular-nums",
-                        letterSpacing: isMultiDay ? "-0.01em" : "0",
-                      }}
-                    >
-                      {dayRangeDisplay}
-                    </span>
-                    <span style={{ fontSize: "10px", color: "#afc3db", fontWeight: 700, lineHeight: 1, letterSpacing: "0.03em" }}>{Number.isFinite(eventYear) ? eventYear : ""}</span>
-                    <span
-                      style={{
-                        width: "46px",
-                        height: "1px",
-                        background: "rgba(196,216,238,0.18)",
-                        margin: "2px 0 1px",
-                        display: "block",
-                      }}
-                    />
-                    <span
-                      style={{
-                        fontSize: isMultiDay ? "9px" : "9px",
-                        color: "#bfd0e4",
-                        fontWeight: isMultiDay ? 650 : 700,
-                        letterSpacing: "0.03em",
-                        lineHeight: 1.05,
-                        textAlign: "center",
-                        padding: "0 6px",
-                      }}
-                    >
-                      {dowRangeDisplay}
-                    </span>
-                  </span>
+                  <CardDateBlock {...{ parts, isMultiDay, dayRangeDisplay, dowRangeDisplay, eventYear, isHot, isCluster }} />
                   <div style={{ display: "grid", gap: "6px", minHeight: "18px", alignContent: "flex-start", justifyItems: "center", justifySelf: "center", marginTop: "4px" }}>
                     {visibleBadges.map((badge, badgeIndex) => (
                       <button
@@ -478,6 +465,17 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                     />
                   </div>
                 </div>
+                </>}
+                {compact ? <button type="button" aria-label={selected ? `Deselect ${e.title}` : `Select ${e.title}`} aria-pressed={selected}
+                  onClick={(event) => { event.stopPropagation(); onToggleSelect(e.id); }}
+                  style={{ position: "absolute", top: 8, right: 10, width: 30, height: 30, borderRadius: 7, border: "1px solid rgba(148,186,228,0.55)", background: selected ? "#2f6df6" : "#10263a", color: "#fff", cursor: "pointer", fontSize: 16, zIndex: 2 }}>
+                  {selected ? "✓" : "+"}
+                </button> : null}
+                {props.onToggleExpanded ? <button type="button" aria-label={`${compact ? "Expand" : "Collapse"} ${e.title}`} aria-expanded={!compact}
+                  onClick={(event) => { event.stopPropagation(); props.onToggleExpanded?.(); }}
+                  style={{ position: "absolute", top: compact ? 42 : 40, right: compact ? 10 : 0, width: compact ? 30 : 36, height: compact ? 28 : 32, borderRadius: compact ? 7 : "0 0 0 8px", border: "1px solid rgba(148,186,228,0.44)", background: "#10263a", color: "#c9dff4", cursor: "pointer", zIndex: 2 }}>
+                  {compact ? "⌄" : "⌃"}
+                </button> : null}
               </article>
   );
 }

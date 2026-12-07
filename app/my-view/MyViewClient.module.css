@@ -241,7 +241,14 @@
 .listBlock > .row { border: 0; }
 .listToggle { border: 0; padding: 0; background: none; color: #e8f2ff; font: inherit; font-size: 14px; font-weight: 750; text-align: left; cursor: pointer; }
 .listToggle span { color: #8fbfff; }
-.listEvents { display: grid; gap: 12px; min-width: 0; padding: 10px 0 12px; }
+.listToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 7px 9px; background: #102639; border-radius: 7px; }
+.listEvents { display: grid; gap: 12px; min-width: 0; padding: 10px 0 12px; container-type: inline-size; }
+.listEvents[data-display="compact"] { gap: 7px; }
+.listEvents :global(.saved-list-card--detailed) { max-height: none; }
+@container (max-width: 680px) {
+  .listEvents :global(.saved-list-card--detailed) { grid-template-columns: minmax(0, 1fr) !important; row-gap: 10px; }
+  .listEvents :global(.saved-list-card--detailed) > div { min-width: 0; border: 0 !important; padding: 0 !important; }
+}
 .listEvent { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; min-width: 0; }
 .listEvent .rowActions { flex-direction: row; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 @media (max-width: 680px) {
