@@ -473,7 +473,7 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                 </button> : null}
                 {props.onToggleExpanded ? <button type="button" className="saved-list-expand" aria-label={`${compact ? "Expand" : "Collapse"} ${e.title}`} aria-expanded={!compact}
                   onClick={(event) => { event.stopPropagation(); props.onToggleExpanded?.(); }}
-                  style={{ position: "absolute", top: "50%", right: 42, transform: "translateY(-50%)", width: 24, height: 30, border: 0, padding: 0, background: "transparent", color: "#8fcbdc", cursor: "pointer", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  style={{ position: "absolute", top: compact ? "calc(50% + 16px)" : "50%", right: 9, transform: "translateY(-50%)", width: 32, height: 30, border: 0, padding: 0, background: "transparent", color: "#8fcbdc", cursor: "pointer", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                   <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1, transform: compact ? undefined : "rotate(-90deg)" }}>›</span>
                 </button> : null}
               </article>
