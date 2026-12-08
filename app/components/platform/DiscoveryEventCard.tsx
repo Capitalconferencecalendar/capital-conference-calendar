@@ -471,10 +471,10 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                   style={{ position: "absolute", top: 8, right: 10, width: 30, height: 30, borderRadius: 7, border: "1px solid rgba(148,186,228,0.55)", background: selected ? "#2f6df6" : "#10263a", color: "#fff", cursor: "pointer", fontSize: 16, zIndex: 2 }}>
                   {selected ? "✓" : "+"}
                 </button> : null}
-                {props.onToggleExpanded ? <button type="button" aria-label={`${compact ? "Expand" : "Collapse"} ${e.title}`} aria-expanded={!compact}
+                {props.onToggleExpanded ? <button type="button" className="saved-list-expand" aria-label={`${compact ? "Expand" : "Collapse"} ${e.title}`} aria-expanded={!compact}
                   onClick={(event) => { event.stopPropagation(); props.onToggleExpanded?.(); }}
-                  style={{ position: "absolute", top: compact ? 42 : 40, right: compact ? 10 : 0, width: compact ? 30 : 36, height: compact ? 28 : 32, borderRadius: compact ? 7 : "0 0 0 8px", border: "1px solid rgba(148,186,228,0.44)", background: "#10263a", color: "#c9dff4", cursor: "pointer", zIndex: 2 }}>
-                  {compact ? "⌄" : "⌃"}
+                  style={{ position: "absolute", top: "50%", right: 42, transform: "translateY(-50%)", width: 24, height: 30, border: 0, padding: 0, background: "transparent", color: "#8fcbdc", cursor: "pointer", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1, transform: compact ? undefined : "rotate(-90deg)" }}>›</span>
                 </button> : null}
               </article>
   );

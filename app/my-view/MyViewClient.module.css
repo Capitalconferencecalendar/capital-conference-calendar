@@ -244,6 +244,8 @@
 .listToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 7px 9px; background: #102639; border-radius: 7px; }
 .listEvents { display: grid; gap: 12px; min-width: 0; padding: 10px 0 12px; container-type: inline-size; }
 .listEvents[data-display="compact"] { gap: 7px; }
+.listEvents :global(.saved-list-expand:hover) { color: #fff !important; }
+.listEvents :global(.saved-list-expand:focus-visible) { outline: 2px solid #8ae2f4; outline-offset: -2px; border-radius: 4px; }
 .listEvents :global(.saved-list-card--detailed) { max-height: none; }
 @container (max-width: 680px) {
   .listEvents :global(.saved-list-card--detailed) { grid-template-columns: minmax(0, 1fr) !important; row-gap: 10px; }
