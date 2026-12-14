@@ -1,8 +1,8 @@
 import GuideLayout from "../calendar-setup/GuideLayout";
 import CopyLinkMockup from "../calendar-setup/CopyLinkMockup";
 
-const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=investor-conferences";
-const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=your-market-view";
+const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics";
+const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?country=United+States";
 
 function resolveFeedUrl(value: string | string[] | undefined) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -52,7 +52,7 @@ function HeroApplePreview() {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1.05fr auto 0.95fr", gap: "12px", alignItems: "center" }}>
         <div style={{ borderRadius: "16px", padding: "14px", background: "rgba(8,39,67,0.82)", border: "1px solid rgba(107,157,210,0.18)" }}>
-          <Label>Saved Market View</Label>
+          <Label>Saved Filter Set</Label>
           <div style={{ marginTop: "10px", color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>Private Markets · West Coast</div>
           <div style={{ marginTop: "6px", color: "#8fa8c3", fontSize: "13px" }}>Upcoming 30 days · Sponsor targets</div>
         </div>
@@ -184,7 +184,7 @@ function Step7Visual() {
       <div style={{ borderRadius: "16px", minHeight: "88px", background: "linear-gradient(180deg, #ef4444, #991b1b)", color: "#ffffff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: "22px" }}>17</div>
       <div style={{ display: "grid", gap: "6px" }}>
         <div style={{ color: "#ffffff", fontSize: "16px", fontWeight: 900 }}>Capital Conference Calendar</div>
-        <div style={{ color: "#c8d8ec", fontSize: "13px" }}>Your live conference feed now appears in Apple Calendar and continues following the market view you created.</div>
+        <div style={{ color: "#c8d8ec", fontSize: "13px" }}>Your live conference feed now appears in Apple Calendar and continues following the filtered view you created.</div>
       </div>
     </div>,
   );
@@ -203,14 +203,14 @@ export default async function AppleCalendarHelpPage(props: {
       platformLabel="Apple Calendar Setup"
       accent="#8b5cf6"
       headline="Sync your conference view to your calendar."
-      subheadline="Create a live conference feed from your Capital Conference Calendar market view and subscribe to it in Apple Calendar."
+      subheadline="Create a live conference feed from your Capital Conference Calendar filtered view and subscribe to it in Apple Calendar."
       supportingCopy="Subscribed feeds can update as matching events are added, reviewed, or reclassified. Apple Calendar refresh timing depends on the frequency you choose during setup."
       chips={["One-time setup", "Live ICS feed", "Google / Apple / Outlook", "Remove anytime"]}
       heroPreview={<HeroApplePreview />}
       steps={[
         {
           number: 1,
-          title: "Build the market view you want to track",
+          title: "Build the filtered view you want to track",
           copy: "Create the exact conference slice you want to follow before you subscribe. That filtered view becomes the live feed Apple Calendar will monitor.",
           visual: <Step1Visual />,
         },
@@ -270,7 +270,7 @@ export default async function AppleCalendarHelpPage(props: {
           bullets: [
             "Track one region or sponsor target list",
             "Keep investor-heavy conference windows visible",
-            "Monitor one saved view across desktop and mobile",
+            "Monitor one saved filter set across desktop and mobile",
           ],
         },
       ]}
@@ -284,7 +284,7 @@ export default async function AppleCalendarHelpPage(props: {
           answer: "Yes, if the subscribed calendar is part of the same Apple calendar account that syncs across your devices.",
         },
         {
-          question: "Can I subscribe to multiple CCC market views?",
+          question: "Can I subscribe to multiple CCC filtered views?",
           answer: "Yes. Each saved or filtered view can have its own live subscription link and calendar.",
         },
         {

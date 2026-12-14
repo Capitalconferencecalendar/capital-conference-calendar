@@ -114,7 +114,7 @@ function PlatformHeroVisual({
 
 function WorkflowPreview({ accent }: { accent: string }) {
   const items = [
-    "Build Market View",
+    "Build Filtered View",
     "Copy Live Calendar Link",
     "Subscribe Once",
     "Updates Automatically",

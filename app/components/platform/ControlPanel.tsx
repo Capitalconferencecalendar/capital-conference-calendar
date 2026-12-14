@@ -13,6 +13,7 @@ type CalendarPlatform = {
   brand: CalendarBrand;
   platform?: string;
   onClick?: () => void;
+  disabled?: boolean;
 };
 
 type QuickAction = {
@@ -47,6 +48,8 @@ type ControlPanelProps = {
   quickActionsHelp?: ReactNode;
   quickActionsMessage?: ReactNode;
   calendarPlatforms?: CalendarPlatform[];
+  calendarModeIcons?: { index: ReactNode; schedule: ReactNode };
+  calendarIndexLabel?: string;
   quickActions: QuickAction[];
   savedSections: SavedSection[];
   utilityLinks?: Array<{ href: string; label: string }>;
@@ -78,6 +81,13 @@ function CalendarBrandGlyph({ brand }: { brand: CalendarBrand }) {
   return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v14H4z" stroke="#38bdf8" strokeWidth="2" /><path d="m4 7 8 6 8-6" stroke="#38bdf8" strokeWidth="2" /></svg>;
 }
 
+function CalendarModeIcon({ kind }: { kind: "index" | "schedule" }) {
+  const common = { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
+  return kind === "index"
+    ? <svg {...common}><path d="M5 3h14v18l-7-4-7 4V3Z" /></svg>
+    : <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M8 15h3M14 15h2" /></svg>;
+}
+
 const savedSectionStyle: CSSProperties = {
   width: "100%",
   minHeight: "48px",
@@ -103,6 +113,8 @@ export default function ControlPanel({
     { label: "Apple", brand: "apple" },
     { label: "Outlook", brand: "outlook" },
   ],
+  calendarModeIcons,
+  calendarIndexLabel = "Filtered View",
   quickActions,
   savedSections,
   utilityLinks = [
@@ -143,9 +155,9 @@ export default function ControlPanel({
       .then(async (response) => {
         if (response.status === 401) return { state: "signedOut" as const };
         if (response.status === 404) return { state: "missing" as const };
-        if (!response.ok) throw new Error("Your My Schedule calendar link could not be loaded.");
+        if (!response.ok) throw new Error("Your Schedule calendar link could not be loaded.");
         const { path } = await response.json() as { path: string };
-        if (!/^\/api\/calendar\/my-schedule\/[0-9a-f]{64}$/.test(path)) throw new Error("Your My Schedule calendar link could not be loaded.");
+        if (!/^\/api\/calendar\/my-schedule\/[0-9a-f]{64}$/.test(path)) throw new Error("Your Schedule calendar link could not be loaded.");
         return { state: "ready" as const, path };
       })
       .then((result) => {
@@ -157,7 +169,7 @@ export default function ControlPanel({
         if (controller.signal.aborted) return;
         setPersonalFeedPath("");
         setFeedState("error");
-        setFeedStatus("Your My Schedule calendar link could not be loaded.");
+        setFeedStatus("Your Schedule calendar link could not be loaded.");
       });
     return () => controller.abort();
   }, [calendarMode, feedVersion]);
@@ -173,7 +185,7 @@ export default function ControlPanel({
       setFeedState("ready");
     } catch {
       setFeedState("error");
-      setFeedStatus("Your My Schedule calendar link could not be created.");
+      setFeedStatus("Your Schedule calendar link could not be created.");
     } finally {
       setFeedBusy(false);
     }
@@ -181,6 +193,13 @@ export default function ControlPanel({
 
   const openPersonalFeed = (platform: CalendarBrand) => {
     if (!personalFeedPath) return;
+    void fetch("/api/calendar/feeds/initiate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feedType: "schedule", provider: platform }),
+      cache: "no-store",
+      keepalive: true,
+    }).catch(() => {});
     const feedUrl = new URL(personalFeedPath, window.location.origin).href;
     const webcalUrl = feedUrl.replace(/^https?:\/\//, "webcal://");
     if (platform === "google") {
@@ -193,7 +212,7 @@ export default function ControlPanel({
   };
 
   const regeneratePersonalFeed = async () => {
-    if (!window.confirm("Regenerate your My Schedule calendar link? Your previous calendar subscription will stop updating.")) return;
+    if (!window.confirm("Regenerate your Schedule calendar link? Your previous calendar subscription will stop updating.")) return;
     setFeedBusy(true);
     try {
       const response = await fetch("/api/calendar/my-schedule/link", { method: "PUT", cache: "no-store" });
@@ -202,7 +221,7 @@ export default function ControlPanel({
       setPersonalFeedPath(path);
       setFeedStatus("Calendar link regenerated. Re-subscribe using the new link.");
     } catch {
-      setFeedStatus("Your My Schedule calendar link could not be regenerated.");
+      setFeedStatus("Your Schedule calendar link could not be regenerated.");
     } finally {
       setFeedBusy(false);
     }
@@ -230,18 +249,18 @@ export default function ControlPanel({
             </div>
             <div style={{ padding: "0 14px 14px" }}>
               {accountsEnabled ? <div role="group" aria-label="Calendar feed" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 4, marginBottom: 10 }}>
-                <button type="button" aria-pressed={calendarMode === "index"} onClick={() => setCalendarMode("index")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "index" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>Conference Index</button>
-                <button type="button" aria-pressed={calendarMode === "schedule"} onClick={() => setCalendarMode("schedule")} style={{ border: "1px solid rgba(105,153,205,.3)", borderRadius: 6, padding: "5px 3px", background: calendarMode === "schedule" ? "rgba(37,99,235,.28)" : "transparent", color: "#dbeafe", fontSize: 11, fontWeight: 750, cursor: "pointer" }}>My Schedule</button>
+                <button type="button" aria-pressed={calendarMode === "index"} onClick={() => setCalendarMode("index")} style={{ border: `1px solid ${calendarMode === "index" ? "rgba(185,154,242,.55)" : "rgba(185,154,242,.28)"}`, borderRadius: 6, padding: "5px 3px", background: calendarMode === "index" ? "rgba(185,154,242,.15)" : "transparent", color: "#fff", fontSize: 11, fontWeight: 750, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, whiteSpace: "nowrap" }}><span style={{ color: "#b99af2", display: "inline-flex", alignItems: "center" }}>{calendarModeIcons?.index || <CalendarModeIcon kind="index" />}</span>{calendarIndexLabel}</button>
+                <button type="button" aria-pressed={calendarMode === "schedule"} onClick={() => setCalendarMode("schedule")} style={{ border: `1px solid ${calendarMode === "schedule" ? "rgba(132,191,255,.55)" : "rgba(132,191,255,.28)"}`, borderRadius: 6, padding: "5px 3px", background: calendarMode === "schedule" ? "rgba(37,99,235,.2)" : "transparent", color: "#fff", fontSize: 11, fontWeight: 750, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, whiteSpace: "nowrap" }}><span style={{ color: "#84bfff", display: "inline-flex", alignItems: "center" }}>{calendarModeIcons?.schedule || <CalendarModeIcon kind="schedule" />}</span>Schedule</button>
               </div> : null}
-              <div style={{ color: "#c6d7ee", fontSize: 13, marginBottom: 12, lineHeight: 1.4 }}>{calendarMode === "index" ? syncDescription : "Keep events in My Schedule synced to your calendar. Changes update automatically based on your calendar provider's refresh schedule."}</div>
+              <div style={{ color: "#c6d7ee", fontSize: 13, marginBottom: 12, lineHeight: 1.4 }}>{calendarMode === "index" ? syncDescription : "Keep events in Schedule synced to your calendar. Changes update automatically based on your calendar provider's refresh schedule."}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px", marginBottom: "2px" }}>
                 {calendarPlatforms.map((platform) => (
                   <button
                     type="button"
                     key={platform.label}
                     onClick={calendarMode === "index" ? platform.onClick : () => openPersonalFeed(platform.brand)}
-                    disabled={calendarMode === "schedule" && !personalFeedPath}
-                    style={{ height: "36px", borderRadius: "10px", border: platform.label === "Outlook" ? "1px solid rgba(86, 180, 220, 0.34)" : "1px solid rgba(105, 153, 205, 0.28)", background: platform.label === "Apple" ? "rgba(8, 24, 43, 0.92)" : "rgba(11, 32, 56, 0.82)", color: "#dbeafe", fontSize: "12.5px", cursor: calendarMode === "schedule" && !personalFeedPath ? "not-allowed" : "pointer", opacity: calendarMode === "schedule" && !personalFeedPath ? .5 : 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", fontWeight: 800 }}
+                    disabled={(calendarMode === "index" && platform.disabled) || (calendarMode === "schedule" && !personalFeedPath)}
+                    style={{ height: "36px", borderRadius: "10px", border: platform.label === "Outlook" ? "1px solid rgba(86, 180, 220, 0.34)" : "1px solid rgba(105, 153, 205, 0.28)", background: platform.label === "Apple" ? "rgba(8, 24, 43, 0.92)" : "rgba(11, 32, 56, 0.82)", color: "#dbeafe", fontSize: "12.5px", cursor: (calendarMode === "index" && platform.disabled) || (calendarMode === "schedule" && !personalFeedPath) ? "not-allowed" : "pointer", opacity: (calendarMode === "index" && platform.disabled) || (calendarMode === "schedule" && !personalFeedPath) ? .5 : 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", fontWeight: 800 }}
                   >
                     <span style={{ width: "16px", height: "16px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                       <CalendarBrandGlyph brand={platform.brand} />
@@ -251,8 +270,8 @@ export default function ControlPanel({
                 ))}
               </div>
               {calendarMode === "schedule" ? <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 8, alignItems: "center" }}>
-                <span role="status" style={{ color: "#9db4d3", fontSize: 10.5, lineHeight: 1.3 }}>{feedStatus || (feedState === "loading" ? "Loading calendar link..." : feedState === "ready" ? "Personal subscription link ready" : feedState === "signedOut" ? "Sign in to sync My Schedule." : feedState === "error" ? "Your My Schedule calendar link could not be loaded." : "Create a link to subscribe to My Schedule.")}</span>
-                {feedState === "missing" ? <button type="button" disabled={feedBusy} onClick={() => void createPersonalFeed()} style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "right" }}>{feedBusy ? "Creating..." : "Create My Schedule Calendar Link"}</button> : null}
+                <span role="status" style={{ color: "#9db4d3", fontSize: 10.5, lineHeight: 1.3 }}>{feedStatus || (feedState === "loading" ? "Loading calendar link..." : feedState === "ready" ? "Personal subscription link ready" : feedState === "signedOut" ? "Sign in to sync Schedule." : feedState === "error" ? "Your Schedule calendar link could not be loaded." : "Create a link to subscribe to Schedule.")}</span>
+                {feedState === "missing" ? <button type="button" disabled={feedBusy} onClick={() => void createPersonalFeed()} style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "right" }}>{feedBusy ? "Creating..." : "Create Schedule Calendar Link"}</button> : null}
                 {feedState === "error" ? <button type="button" onClick={() => setFeedVersion((version) => version + 1)} style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer" }}>Retry</button> : null}
                 {personalFeedPath ? <button type="button" disabled={feedBusy} onClick={() => void regeneratePersonalFeed()} title="Invalidate the previous link and create a new one" style={{ border: 0, background: "transparent", color: "#8fc2ff", fontSize: 10.5, fontWeight: 700, cursor: "pointer", textAlign: "right" }}>Regenerate link</button> : null}
               </div> : null}

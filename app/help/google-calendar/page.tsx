@@ -1,8 +1,8 @@
 import GuideLayout from "../calendar-setup/GuideLayout";
 import CopyLinkMockup from "../calendar-setup/CopyLinkMockup";
 
-const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=investor-conferences";
-const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=your-market-view";
+const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics";
+const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?country=United+States";
 
 function resolveFeedUrl(value: string | string[] | undefined) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -79,7 +79,7 @@ function HeroGooglePreview() {
         }}
       >
         <div style={{ borderRadius: "16px", padding: "14px", background: "rgba(8, 39, 67, 0.9)", border: "1px solid rgba(107,157,210,0.18)" }}>
-          <Label>Filtered Market View</Label>
+          <Label>Filtered View</Label>
           <div style={{ marginTop: "10px", color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>Healthcare Conferences</div>
           <div style={{ marginTop: "6px", color: "#8fa8c3", fontSize: "13px" }}>NYC · Investors · Next 30 days</div>
         </div>
@@ -130,7 +130,7 @@ function Step1Visual() {
         ))}
       </div>
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        {["Upcoming 30 Days", "Hot Weeks", "Investor Conferences", "Saved View"].map((chip) => (
+        {["Upcoming 30 Days", "Hot Weeks", "Investor Conferences", "Saved Filter Set"].map((chip) => (
           <Pill key={chip}>{chip}</Pill>
         ))}
       </div>
@@ -258,14 +258,14 @@ export default async function GoogleCalendarHelpPage(props: {
       platformLabel="Google Calendar Setup"
       accent="#3b82f6"
       headline="Sync your conference view to your calendar."
-      subheadline="Create a live conference feed from your Capital Conference Calendar market view and subscribe to it in Google Calendar."
+      subheadline="Create a live conference feed from your Capital Conference Calendar filtered view and subscribe to it in Google Calendar."
       supportingCopy="When events are added, reviewed, or reclassified in the matching view, your subscribed calendar can update automatically after Google refreshes the feed."
       chips={["One-time setup", "Live ICS feed", "Google / Apple / Outlook", "Remove anytime"]}
       heroPreview={<HeroGooglePreview />}
       steps={[
         {
           number: 1,
-          title: "Build the market view you want to track",
+          title: "Build the filtered view you want to track",
           copy: "Filter by date, city, market focus, organizer, audience, or quick feeds so the live calendar only reflects the conferences that matter to you.",
           visual: <Step1Visual />,
         },
@@ -290,13 +290,13 @@ export default async function GoogleCalendarHelpPage(props: {
         {
           number: 5,
           title: "Paste your CCC live feed link",
-          copy: "Paste your subscription link and add the calendar. Google will create a subscribed calendar tied to your filtered market view.",
+          copy: "Paste your subscription link and add the calendar. Google will create a subscribed calendar tied to your filtered view.",
           visual: <Step5Visual />,
         },
         {
           number: 6,
           title: "Your live conference feed is connected",
-          copy: "Your subscribed feed now appears in Google Calendar. It stays linked to the market view you created and can refresh as matching conferences change.",
+          copy: "Your subscribed feed now appears in Google Calendar. It stays linked to the filtered view you created and can refresh as matching conferences change.",
           visual: <Step6Visual />,
         },
       ]}
@@ -312,14 +312,14 @@ export default async function GoogleCalendarHelpPage(props: {
         },
         {
           title: "Important: refresh timing",
-          body: "Google controls how often subscribed calendars refresh. New events do not appear instantly, but the link stays live and continues pulling updates from the same market view.",
+          body: "Google controls how often subscribed calendars refresh. New events do not appear instantly, but the link stays live and continues pulling updates from the same filtered view.",
         },
         {
           title: "Best uses for live feeds",
           bullets: [
             "Track one city or sector over the next 30 days",
             "Monitor sponsor targets or issuer windows",
-            "Keep a saved market view in your calendar workflow",
+            "Keep a saved filter set in your calendar workflow",
           ],
         },
       ]}
@@ -330,11 +330,11 @@ export default async function GoogleCalendarHelpPage(props: {
         },
         {
           question: "Will new conferences appear automatically?",
-          answer: "Yes, as long as the new event matches your filtered market view and Google has refreshed the subscription.",
+          answer: "Yes, as long as the new event matches your filtered view and Google has refreshed the subscription.",
         },
         {
           question: "Can I subscribe to more than one CCC feed?",
-          answer: "Yes. Each saved or filtered market view can have its own live subscription link.",
+          answer: "Yes. Each filtered view can have its own live subscription link.",
         },
         {
           question: "Does this work on desktop and mobile?",

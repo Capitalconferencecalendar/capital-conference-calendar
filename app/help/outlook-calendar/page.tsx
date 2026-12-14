@@ -2,8 +2,8 @@ import Link from "next/link";
 import AppShell from "../../components/AppShell";
 import CopyLinkMockup from "../calendar-setup/CopyLinkMockup";
 
-const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=conference-view";
-const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?view=your-selected-view";
+const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics";
+const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?country=United+States";
 
 function resolveFeedUrl(value: string | string[] | undefined) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -202,7 +202,7 @@ function LiveFeedLinkCard({ feedUrl }: { feedUrl: string }) {
           />
         </div>
         <div style={{ color: "#8fa8c3", fontSize: "12px", lineHeight: 1.45 }}>
-          Keep this link private if your saved view is private or personalized.
+          Keep this link private if your saved filter set is private or personalized.
         </div>
       </div>
     </PageCard>
@@ -824,7 +824,7 @@ export default async function OutlookCalendarHelpPage(props: {
             <StepCard
               number={5}
               title="Name and subscribe"
-              description="Name the calendar “Capital Conference Calendar” or use the name of your saved view, then click Import or Subscribe."
+              description="Name the calendar “Capital Conference Calendar” or use the name of your saved filter set, then click Import or Subscribe."
               visual={<Step5Visual />}
             />
             <StepCard

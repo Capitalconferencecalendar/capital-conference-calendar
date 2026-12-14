@@ -23,6 +23,7 @@ import { overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedule
 import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/scheduleIntelligencePresentation";
 import styles from "./MyViewClient.module.css";
 
+import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
 type ListCardsResponse = { events: DiscoveryEvent[]; marketContext: Record<string, DiscoveryCardMarketContext> };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
@@ -338,15 +339,7 @@ export default function MyViewClient() {
   };
 
   const openCalendarFeed = (platform: "Google" | "Apple" | "Outlook") => {
-    const icsUrl = `${window.location.origin}/api/ics`;
-    const webcalUrl = icsUrl.replace(/^https?:\/\//, "webcal://");
-    if (platform === "Google") {
-      window.open(`https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcalUrl)}`, "_blank", "noopener,noreferrer");
-    } else if (platform === "Outlook") {
-      window.open(`/help/outlook-calendar?feedUrl=${encodeURIComponent(icsUrl)}`, "_blank", "noopener,noreferrer");
-    } else {
-      window.open(webcalUrl, "_blank", "noopener,noreferrer");
-    }
+    void openCalendarSubscription(platform === "Google" ? "google" : platform === "Outlook" ? "outlook" : "apple", new URLSearchParams());
   };
 
   useEffect(() => {

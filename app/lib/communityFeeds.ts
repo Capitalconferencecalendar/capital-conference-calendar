@@ -2,10 +2,9 @@ export type FeedFilters = {
   countries?: string[];
   regions?: string[];
   states?: string[];
-  categories?: string[];
   marketFocus?: string[];
-  formats?: ("In-Person" | "Hybrid" | "Virtual")[];
-  tags?: string[];
+  industries?: string[];
+  conferenceTypes?: string[];
 };
 
 export type FeedTemplate = {
@@ -45,10 +44,9 @@ export function buildFeedUrl(filters: FeedFilters): string {
   appendArray(params, "country", filters.countries);
   appendArray(params, "region", filters.regions);
   appendArray(params, "state", filters.states);
-  appendArray(params, "category", filters.categories);
-  appendArray(params, "marketFocus", filters.marketFocus);
-  appendArray(params, "format", filters.formats);
-  appendArray(params, "tag", filters.tags);
+  appendArray(params, "investmentFocus", filters.marketFocus);
+  appendArray(params, "industry", filters.industries);
+  appendArray(params, "conferenceType", filters.conferenceTypes);
 
   const query = params.toString();
   return query ? `/api/ics?${query}` : "/api/ics";
@@ -177,88 +175,16 @@ export const FEED_TEMPLATES: FeedTemplate[] = [
     filters: { marketFocus: ["Growth"] },
   },
   {
-    id: "technology",
-    label: "Technology Conferences",
-    description: "Technology and software event coverage.",
-    filters: { tags: ["Technology", "Software", "AI"] },
-  },
-  {
-    id: "biotech-healthcare",
-    label: "Biotech + Healthcare Conferences",
-    description: "Healthcare and biotech conference coverage.",
-    filters: { tags: ["Biotech", "Healthcare"] },
-  },
-  {
-    id: "energy",
-    label: "Energy Conferences",
-    description: "Energy and power conference coverage.",
-    filters: { tags: ["Energy", "Power", "Oil & Gas"] },
-  },
-  {
-    id: "mining-metals",
-    label: "Mining + Metals Conferences",
-    description: "Mining, metals, and natural resources event coverage.",
-    filters: { tags: ["Mining", "Metals", "Natural Resources"] },
-  },
-  {
     id: "financial-services",
     label: "Financial Services Conferences",
-    description: "Banks, fintech, and financial services event coverage.",
-    filters: { tags: ["Financial Services", "Fintech", "Insurance"] },
-  },
-  {
-    id: "consumer-retail",
-    label: "Consumer + Retail Conferences",
-    description: "Consumer and retail conference coverage.",
-    filters: { tags: ["Consumer", "Retail", "Ecommerce"] },
-  },
-  {
-    id: "spac-deal",
-    label: "SPAC + Deal Market Events",
-    description: "SPAC and deal-market oriented event coverage.",
-    filters: { tags: ["SPAC", "M&A", "Capital Formation"] },
+    description: "Financial Services industry event coverage.",
+    filters: { industries: ["Financial Services"] },
   },
   {
     id: "issuer-access",
-    label: "Issuer Access Events",
-    description: "1x1 and issuer access event coverage.",
-    filters: { tags: ["1x1", "Issuer Access"] },
-  },
-  {
-    id: "investor-conferences",
-    label: "Investor Conferences",
-    description: "Broad investor conference coverage.",
-    filters: { categories: ["Investor Conference"] },
-  },
-  {
-    id: "bank-hosted",
-    label: "Bank-Hosted Conferences",
-    description: "Conferences hosted by investment banks.",
-    filters: { categories: ["Investment Bank Conference"] },
-  },
-  {
-    id: "independent",
-    label: "Independent Conferences",
-    description: "Independent organizer conference coverage.",
-    filters: { categories: ["Independent Conference"] },
-  },
-  {
-    id: "in-person",
-    label: "In-Person Conferences",
-    description: "Physical events only.",
-    filters: { formats: ["In-Person"] },
-  },
-  {
-    id: "hybrid",
-    label: "Hybrid Conferences",
-    description: "Hybrid-format event coverage.",
-    filters: { formats: ["Hybrid"] },
-  },
-  {
-    id: "virtual",
-    label: "Virtual Conferences",
-    description: "Virtual event coverage only.",
-    filters: { formats: ["Virtual"] },
+    label: "Issuer Access Conferences",
+    description: "Events classified as issuer access conferences.",
+    filters: { conferenceTypes: ["Issuer Access Conference"] },
   },
   {
     id: "ny-metro",
@@ -279,13 +205,10 @@ export const FEED_TEMPLATES: FeedTemplate[] = [
     filters: { states: ["California"] },
   },
   {
-    id: "us-investor",
-    label: "US Investor Conferences",
-    description: "US investor conference coverage.",
-    filters: {
-      countries: ["United States"],
-      categories: ["Investor Conference"],
-    },
+    id: "us-issuer-access",
+    label: "US Issuer Access Conferences",
+    description: "US issuer access conference coverage.",
+    filters: { countries: ["United States"], conferenceTypes: ["Issuer Access Conference"] },
   },
 ];
 

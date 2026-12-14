@@ -422,7 +422,7 @@ export default function FiltersPanel(props: Props) {
       >
         <div>
           <h1 style={{ margin: "0 0 7px 0", fontSize: "20px", lineHeight: 1.2, color: "#f8fbff" }}>
-            Build Your Market View
+            Build Your Filtered View
           </h1>
           <div style={{ fontSize: "13px", color: "#93c5fd", lineHeight: 1.5 }}>
             Build a filtered conference view, review the matching events, then turn the view into a live calendar.

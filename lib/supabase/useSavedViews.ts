@@ -52,7 +52,7 @@ export function useSavedViews() {
   const refreshSavedViews = useCallback(async (background = false) => {
     const version = ++readVersion.current;
     if (!supabase) {
-      setViews([]); setStatus("error"); setError("Saved Views is unavailable right now."); return false;
+      setViews([]); setStatus("error"); setError("Saved Filter Sets is unavailable right now."); return false;
     }
     if (!background) setStatus("loading");
     setError("");
@@ -78,7 +78,7 @@ export function useSavedViews() {
     if (version !== readVersion.current) return false;
     if (readError) {
       if (!background) { setViews([]); setStatus("error"); }
-      setError("Could not load Saved Views. Try again."); return false;
+      setError("Could not load Saved Filter Sets. Try again."); return false;
     }
     owner.current = user.id;
     setViews((data || []).map((row) => {
@@ -115,7 +115,7 @@ export function useSavedViews() {
   }, [refreshSavedViews, supabase]);
 
   const currentUserId = useCallback(async () => {
-    if (!supabase) throw new Error("Saved Views is unavailable right now.");
+    if (!supabase) throw new Error("Saved Filter Sets is unavailable right now.");
     const { data, error: authError } = await supabase.auth.getUser();
     if (authError || !data.user) {
       const path = window.location.pathname;
@@ -141,7 +141,7 @@ export function useSavedViews() {
         event_count: input.eventCount,
       }).select("id").single();
       if (writeError || !data) throw new Error("Could not save this view. Try again.");
-      if (!await refreshSavedViews()) throw new Error("View saved, but could not refresh Saved Views. Try again.");
+      if (!await refreshSavedViews()) throw new Error("Filter set saved, but could not refresh Saved Filter Sets. Try again.");
       return data.id as string;
     } finally { setBusy(false); }
   }, [currentUserId, refreshSavedViews, supabase]);
@@ -156,7 +156,7 @@ export function useSavedViews() {
       const { data, error: writeError } = await supabase.from("saved_views").update({ name: trimmed })
         .eq("id", viewId).eq("user_id", userId).select("id").maybeSingle();
       if (writeError || !data) throw new Error("Could not rename this view. Try again.");
-      if (!await refreshSavedViews()) throw new Error("View renamed, but could not refresh Saved Views. Try again.");
+      if (!await refreshSavedViews()) throw new Error("Filter set renamed, but could not refresh Saved Filter Sets. Try again.");
       return true;
     } finally { setBusy(false); }
   }, [currentUserId, refreshSavedViews, supabase]);
@@ -164,15 +164,34 @@ export function useSavedViews() {
   const deleteSavedView = useCallback(async (viewId: string) => {
     const userId = await currentUserId();
     if (!userId || !supabase) return false;
+    const name = views.find((view) => view.id === viewId)?.name || "this filter set";
     setBusy(true);
     try {
-      const { data, error: writeError } = await supabase.from("saved_views").delete()
-        .eq("id", viewId).eq("user_id", userId).select("id").maybeSingle();
-      if (writeError || !data) throw new Error("Could not delete this view. Try again.");
-      if (!await refreshSavedViews()) throw new Error("View deleted, but could not refresh Saved Views. Try again.");
+      const { count, error: countError } = await supabase.from("calendar_feeds")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId).eq("saved_view_id", viewId).is("revoked_at", null);
+      if (countError) throw new Error("Could not check calendar feeds. Try again.");
+      const activeCount = count || 0;
+      const confirmed = window.confirm(activeCount
+        ? `Delete filter set "${name}" and revoke ${activeCount} associated calendar feed${activeCount === 1 ? "" : "s"}? Existing subscriptions will stop updating, but previously downloaded events may remain.`
+        : `Delete filter set "${name}"?`);
+      if (!confirmed) return false;
+      const remove = (revokeActive: boolean) => supabase.rpc("delete_saved_view_with_calendar_feeds", {
+        p_view_id: viewId, p_revoke_active: revokeActive,
+      });
+      let { data, error: writeError } = await remove(activeCount > 0);
+      if (writeError?.code === "P0001" && !activeCount) {
+        if (!window.confirm(`A calendar feed was just added to "${name}". Delete the filter set and revoke its associated feeds? Existing subscriptions will stop updating, but previously downloaded events may remain.`)) return false;
+        ({ data, error: writeError } = await remove(true));
+      }
+      if (writeError || !data) throw new Error("Could not delete this filter set. Try again.");
+      if (owner.current === userId) {
+        readVersion.current += 1;
+        setViews((previous) => previous.filter((view) => view.id !== viewId));
+      }
       return true;
     } finally { setBusy(false); }
-  }, [currentUserId, refreshSavedViews, supabase]);
+  }, [currentUserId, supabase, views]);
 
   return { views, status, error, busy, refreshSavedViews, createSavedView, renameSavedView, deleteSavedView };
 }

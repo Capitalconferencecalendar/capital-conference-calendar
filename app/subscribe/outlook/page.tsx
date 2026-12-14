@@ -9,7 +9,7 @@ export default function OutlookGuidePage() {
       heroSubhead="Subscribe once and keep your conference calendar automatically updated as new matching events are added."
       steps={[
         {
-          title: "Build Your Market View",
+          title: "Build Your Filtered View",
           body: "Set your filters to reflect the conference coverage your team cares about across regions, sectors, and participation formats.",
           callout: "Choose the precise view before subscribing.",
         },

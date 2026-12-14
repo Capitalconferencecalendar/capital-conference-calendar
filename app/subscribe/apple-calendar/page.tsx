@@ -9,13 +9,13 @@ export default function AppleCalendarGuidePage() {
       heroSubhead="Subscribe once and keep your conference calendar automatically updated as new matching events are added."
       steps={[
         {
-          title: "Build Your Market View",
+          title: "Build Your Filtered View",
           body: "Create your market lens in the calendar view so your feed only includes conferences that match your current priorities.",
           callout: "Your feed output mirrors the active filters.",
         },
         {
           title: "Copy Your Live Calendar Link",
-          body: "Use Copy Live Calendar Link in the feed panel to copy the subscription URL generated from your active market view.",
+          body: "Use Copy Live Calendar Link in the feed panel to copy the subscription URL generated from your active filtered view.",
           callout: "The copied link is your Apple subscription source.",
         },
         {

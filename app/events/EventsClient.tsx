@@ -2551,7 +2551,7 @@ useEffect(() => {
       pushCandidate(
         "city_comp",
         `${cityTop[0]} stays ahead of ${citySecond[0]}`,
-        `${cityTop[0]} leads by ${cityTop[1] - citySecond[1]} events in this filtered market view.`,
+        `${cityTop[0]} leads by ${cityTop[1] - citySecond[1]} events in this filtered view.`,
         { type: "city", value: cityTop[0] },
         cityTop[1] - citySecond[1] + 1,
         "location",
@@ -2941,7 +2941,7 @@ useEffect(() => {
         label: "HOT WEEK",
         badge: `${week.count} conferences`,
         headline: `${formatWeekLabel(week.weekStart)}`,
-        body: `Upcoming activity is concentrated across ${Math.max(weekCities, 1)} cities and ${Math.max(weekThemes, 1)} themes in this market view.`,
+        body: `Upcoming activity is concentrated across ${Math.max(weekCities, 1)} cities and ${Math.max(weekThemes, 1)} themes in this filtered view.`,
         cta: "View Hot Week",
         action: { kind: "analysis", action: { type: "week", from: week.weekStart, to: week.weekEnd } },
       });
@@ -2999,7 +2999,7 @@ useEffect(() => {
         headline: label,
         body:
           index === 0
-            ? `${label} conferences account for the largest visible share of this filtered market view.`
+            ? `${label} conferences account for the largest visible share of this filtered view.`
             : `${label} is the next strongest driver in the current market slice and upcoming view.`,
         cta: "Explore Theme",
         action: { kind: "analysis", action },
@@ -3284,10 +3284,10 @@ useEffect(() => {
   };
 
   const saveCurrentView = () => {
-    const name = window.prompt("View name", `Saved View ${savedViews.length + 1}`);
+    const name = window.prompt("Filter Set Name", `Filter Set ${savedViews.length + 1}`);
     if (!name) return;
     setSavedViews((prev) => [{ id: `${Date.now()}`, name, filters, createdAt: new Date().toISOString(), eventCount: filteredEvents.length }, ...prev]);
-    recordActivity("view", `Saved view: ${name}`, `${filteredEvents.length} events`);
+    recordActivity("view", `Saved filter set: ${name}`, `${filteredEvents.length} events`);
   };
 
   const loadSavedView = (viewId: string) => {
@@ -3299,17 +3299,17 @@ useEffect(() => {
     setToDate("");
     setSelectedEvents([]);
     setActiveQuickView("");
-    recordActivity("view", `Loaded view: ${view.name}`, `${view.eventCount ?? "Saved"} events`);
+    recordActivity("view", `Loaded filter set: ${view.name}`, `${view.eventCount ?? "Saved"} events`);
     scrollToResultsAnchor();
   };
 
   const deleteSavedView = (viewId: string) => {
     const target = savedViews.find((v) => v.id === viewId);
     if (!target) return;
-    const confirmed = window.confirm(`Delete saved view "${target.name}"?`);
+    const confirmed = window.confirm(`Delete filter set "${target.name}"?`);
     if (!confirmed) return;
     setSavedViews((prev) => prev.filter((v) => v.id !== viewId));
-    recordActivity("view", `Deleted view: ${target.name}`);
+    recordActivity("view", `Deleted filter set: ${target.name}`);
   };
 
   const buildSuggestedCalendarFeedName = () => {
@@ -3340,7 +3340,7 @@ useEffect(() => {
     if (dateLabel) parts.push(dateLabel);
 
     const compact = parts.filter(Boolean).slice(0, 3);
-    return compact.length ? `CCC · ${compact.join(" · ")}` : "CCC · Current Market View";
+    return compact.length ? `CCC · ${compact.join(" · ")}` : "CCC · Current Filtered View";
   };
 
   const buildCalendarSyncParams = () => {
@@ -3348,31 +3348,19 @@ useEffect(() => {
     const appendMany = (key: string, values: string[]) => {
       values.filter(Boolean).forEach((value) => params.append(key, value));
     };
-    const computedRangeEnd = (() => {
-      if (fromDate || toDate) return { from: fromDate, to: toDate };
-      if (filters.dateRange === "all") return { from: "", to: "" };
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start);
-      end.setDate(end.getDate() + (filters.dateRange === "next30" ? 30 : filters.dateRange === "next60" ? 60 : 90));
-      return {
-        from: start.toISOString().slice(0, 10),
-        to: end.toISOString().slice(0, 10),
-      };
-    })();
-
+    if (filters.dateRange !== "all") params.set("dateRange", filters.dateRange);
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     appendMany("country", filters.country);
     appendMany("region", filters.region);
     appendMany("state", filters.state);
     appendMany("city", filters.cities);
-    appendMany("sectorTheme", filters.sectorThemes);
-    appendMany("category", filters.conferenceType);
+    appendMany("industry", filters.sectorThemes);
+    appendMany("conferenceType", filters.conferenceType);
     appendMany("issuerParticipation", filters.issuerParticipation);
     appendMany("organizer", filters.organizer);
-    appendMany("marketFocus", filters.marketFocus);
-    if (computedRangeEnd.from) params.set("from", computedRangeEnd.from);
-    if (computedRangeEnd.to) params.set("to", computedRangeEnd.to);
+    appendMany("investmentFocus", filters.marketFocus);
+    if (fromDate) params.set("fromDate", fromDate);
+    if (toDate) params.set("toDate", toDate);
     return params;
   };
 
@@ -3651,7 +3639,7 @@ useEffect(() => {
             <div>
               <div style={{ color: "#93c5fd", fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 <span className="ccc-mode-beacon" />
-                Live Market View
+                Live Filtered View
               </div>
               <div style={{ color: "#f8fbff", fontSize: isCompact ? "17px" : "19px", fontWeight: 800, lineHeight: 1.15, marginTop: "2px" }}>
                 {mobileEvents.length} of {events.length} Conferences
@@ -3883,8 +3871,8 @@ useEffect(() => {
                   <button type="button" onClick={() => openCalendarSync("Outlook")} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Outlook</button>
                   <button type="button" onClick={createSelectedIcs} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Download ICS Snapshot</button>
                   <button type="button" onClick={saveCurrentView} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Save Current View</button>
-                  <button type="button" onClick={shareSelected} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Share Current Market View</button>
-                  <div style={{ color: "#9ec0e4", fontSize: "11px", marginTop: "4px" }}>Saved views and lists use local browser storage.</div>
+                  <button type="button" onClick={shareSelected} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Share Current Filtered View</button>
+                  <div style={{ color: "#9ec0e4", fontSize: "11px", marginTop: "4px" }}>Saved filter sets and lists use local browser storage.</div>
                 </div>
               ) : null}
 
@@ -3946,7 +3934,7 @@ useEffect(() => {
         <div style={{ height: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", overscrollBehaviorY: "contain", WebkitOverflowScrolling: "touch", paddingRight: "4px", paddingBottom: "6px" }}>
         <div style={{ width: "100%", maxWidth: "100%", overflow: "visible", padding: "10px 0" }}>
           <div style={{ marginBottom: "10px" }}>
-            <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>Refine Your Market View</div>
+            <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>Refine Your Filters</div>
             <div style={{ color: "#93aeca", fontSize: "12px", lineHeight: 1.35, marginBottom: "8px" }}>
               Filter conferences by date, location, theme, and participation.
             </div>
@@ -4171,7 +4159,7 @@ useEffect(() => {
                 </div>
               </div>
               <div style={{ fontSize: "17px", lineHeight: 1.45, fontWeight: 500, color: "#415d7d", maxWidth: "700px" }}>
-                Capital Conference Calendar helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filtered market views, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
+                Capital Conference Calendar helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filter sets, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
               </div>
               <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
                 <button
@@ -4213,7 +4201,7 @@ useEffect(() => {
                     cursor: "pointer",
                   }}
                 >
-                  Explore Market View
+                  Explore Market Intel
                 </button>
                 <button
                   type="button"
@@ -4248,7 +4236,7 @@ useEffect(() => {
               {[
                 {
                   title: "Sync the conferences that matter",
-                  copy: "Create live calendar feeds from the events, cities, sectors, organizers, and market views your team cares about.",
+                  copy: "Create live calendar feeds from the events, cities, sectors, organizers, and filtered views your team cares about.",
                   bullets: ["Google, Apple, and Outlook", "Live ICS subscription feeds", "Updates as events are added or reclassified"],
                   accent: "#2f6ff3",
                   icon: "sync" as const,
@@ -4262,7 +4250,7 @@ useEffect(() => {
                 },
                 {
                   title: "Find the market before the meeting",
-                  copy: "Use Market View to identify hot weeks, city clusters, audience concentration, organizer activity, and market focus trends.",
+                  copy: "Use Market Intel to identify hot weeks, city clusters, audience concentration, organizer activity, and market focus trends.",
                   bullets: ["Hot weeks", "City clusters", "Audience and market focus signals"],
                   accent: "#f59e0b",
                   icon: "status" as const,
@@ -4308,7 +4296,7 @@ useEffect(() => {
                 </div>
                 <div style={{ fontSize: "24px", lineHeight: 1.08, fontWeight: 900, color: "#ffffff" }}>Discover + Analyze</div>
                 <div style={{ fontSize: "15px", lineHeight: 1.45, color: "#c6d7ea" }}>
-                  Browse conferences in Discovery, review calendar/map views, and use Market View to analyze activity.
+                  Browse conferences in Discovery, review calendar/map views, and use Market Intel to analyze activity.
                 </div>
               </div>
               {!isMobileViewport ? <div style={{ color: "#5d93e8", fontSize: "28px", fontWeight: 900, textAlign: "center" }}>→</div> : null}
@@ -4319,7 +4307,7 @@ useEffect(() => {
                 </div>
                 <div style={{ fontSize: "22px", lineHeight: 1.1, fontWeight: 900, color: "#071a33" }}>Act</div>
                 <div style={{ fontSize: "15px", lineHeight: 1.45, color: "#415d7d" }}>
-                  Sync calendars, save lists, save market views, and share selected events.
+                  Sync calendars, save lists, save filter sets, and share selected events.
                 </div>
               </div>
             </div>
@@ -4371,7 +4359,7 @@ useEffect(() => {
             <section style={{ display: "grid", gap: "20px" }}>
               <img
                 src="/onboarding/get-started-marketview-reference-1.png"
-                alt="Market View analytics preview"
+                alt="Market Intel analytics preview"
                 style={{
                   display: "block",
                   width: "100%",
@@ -4382,7 +4370,7 @@ useEffect(() => {
               />
               <img
                 src="/onboarding/get-started-marketview-reference-2.png"
-                alt="Market View intelligence preview"
+                alt="Market Intel intelligence preview"
                 style={{
                   display: "block",
                   width: "100%",
@@ -4695,7 +4683,7 @@ useEffect(() => {
                   Share a capital markets conference, investor event, roadshow, or industry gathering for potential inclusion in Capital Conference Calendar.
                 </div>
                 <div style={{ color: "#a9bfd8", fontSize: "15px", lineHeight: 1.5, maxWidth: "760px", marginTop: "12px" }}>
-                  Every submission is reviewed before it is added to the index. Qualified events may appear in Discovery, Market View, live calendar feeds, saved market views, and conference intelligence signals.
+                  Every submission is reviewed before it is added to the index. Qualified events may appear in Discovery, Market Intel, live calendar feeds, saved filter sets, and conference intelligence signals.
                 </div>
                 <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "22px" }}>
                   <button
@@ -4814,7 +4802,7 @@ useEffect(() => {
                 },
                 {
                   title: "Reach calendar workflows",
-                  body: "Qualified events may appear in calendar feeds and saved market views that users sync to Google, Apple, and Outlook.",
+                  body: "Qualified events may appear in filtered calendar feeds that users sync to Google, Apple, and Outlook.",
                   icon: "calendar" as const,
                   accent: "#2dd4bf",
                 },
@@ -4876,7 +4864,7 @@ useEffect(() => {
                   ["01", "Submit the URL", "Only the conference website link is required."],
                   ["02", "CCC reviews the event", "We check whether the event fits the capital markets conference index."],
                   ["03", "Details are verified and classified", "Dates, location, organizer, format, participation type, market focus, and event category are reviewed."],
-                  ["04", "Qualified events are added", "Approved events may appear in Discovery, Market View, calendar feeds, and market intelligence signals."],
+                  ["04", "Qualified events are added", "Approved events may appear in Discovery, Market Intel, calendar feeds, and market intelligence signals."],
                 ].map(([num, title, body], index) => (
                   <div
                     key={num}
@@ -5090,7 +5078,7 @@ useEffect(() => {
             >
               <div style={{ color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>Reviewed before inclusion</div>
               <div style={{ color: "#c8d8ec", fontSize: "14.5px", lineHeight: 1.45, maxWidth: "980px" }}>
-                Capital Conference Calendar is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market View intelligence.
+                Capital Conference Calendar is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market Intel.
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 {["URL-first submission", "Reviewed by CCC", "Coverage expanding"].map((badge) => (
@@ -5294,11 +5282,11 @@ useEffect(() => {
                     ? [
                         { t: "Submit the Event URL", b: "Paste the conference website link so CCC can review the event details, organizer, dates, location, and fit.", f: "URL-first submission", kind: "mail" as const, accent: "#6EA8FF" },
                         { t: "Reviewed Before Inclusion", b: "Submitted conferences are reviewed before they are added to protect data quality and user trust.", f: "Verification workflow", kind: "calendar" as const, accent: "#A77DFF" },
-                        { t: "Added to Market Coverage", b: "Qualified events may be added to the database, market views, concentration windows, and calendar feeds.", f: "Coverage expansion", kind: "layers" as const, accent: "#53E0C1" },
+                        { t: "Added to Market Coverage", b: "Qualified events may be added to the database, filtered views, concentration windows, and calendar feeds.", f: "Coverage expansion", kind: "layers" as const, accent: "#53E0C1" },
                       ]
                     : [
                         { t: "Market Intelligence", b: "Track density, active cities, hot weeks, clusters, and participation trends.", f: "Live analysis layer", kind: "radar" as const, accent: "#6EA8FF" },
-                        { t: "Live Calendar Feeds", b: "Turn filtered market views into continuously updating calendar feeds.", f: "Google · Apple · Outlook", kind: "calendar" as const, accent: "#A77DFF" },
+                        { t: "Live Calendar Feeds", b: "Turn filtered views into continuously updating calendar feeds.", f: "Google · Apple · Outlook", kind: "calendar" as const, accent: "#A77DFF" },
                         { t: "Workflow Infrastructure", b: "Built for investors, IR teams, public companies, and capital markets workflows.", f: "Workspace tools", kind: "layers" as const, accent: "#53E0C1" },
                       ]).map((card) => (
                 <div key={card.t} className="ccc-about-feature" style={{ height: "145px", borderRadius: "22px", background: "rgba(4,14,32,.92)", border: "1px solid rgba(110,160,255,.12)", padding: "11px", boxShadow: "0 8px 18px rgba(3,10,24,0.3)", position: "relative", zIndex: 1, display: "grid", gridTemplateRows: "auto auto 1fr auto", rowGap: "4px", overflow: "hidden" }}>
@@ -5744,10 +5732,10 @@ useEffect(() => {
                   markToolbarAction("view");
                   saveCurrentView();
                 }}
-                aria-label="Save current market view"
-                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local market view preset.")}
+                aria-label="Save current filter set"
+                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local filter set.")}
                 onMouseLeave={() => setToolbarHelpText("")}
-                onFocus={() => setToolbarHelpText("Save your current filters as a local market view preset.")}
+                onFocus={() => setToolbarHelpText("Save your current filters as a local filter set.")}
                 onBlur={() => setToolbarHelpText("")}
                 style={{
                   border: activeToolbarAction === "view" ? "1px solid rgba(147,197,253,0.7)" : "1px solid rgba(147,197,253,0.24)",
@@ -5761,7 +5749,7 @@ useEffect(() => {
                   boxShadow: activeToolbarAction === "view" ? "0 0 0 2px rgba(59,130,246,0.2), inset 0 1px 0 rgba(255,255,255,0.08)" : "inset 0 1px 0 rgba(255,255,255,0.04)",
                 }}
               >
-                Save Market View
+                Save Filter Set
               </button>
               <div ref={saveMenuRef} style={{ position: "relative" }}>
                 <button
@@ -5933,7 +5921,7 @@ useEffect(() => {
               <div style={{ border: "1px solid rgba(96,165,250,0.18)", borderRadius: "14px", background: "linear-gradient(180deg, rgba(8,25,44,0.82), rgba(6,18,33,0.9))", padding: "16px", display: "grid", gap: "10px" }}>
                 <div style={{ color: "#e5f0ff", fontSize: "18px", fontWeight: 780 }}>Map</div>
                 <div style={{ color: "#9fc0df", fontSize: "12px", lineHeight: 1.45, maxWidth: "760px" }}>
-                  Market Map is reserved for geographic visualization. For now, use Database and Calendar in Discovery, or switch to Market View for analytics and concentration insights.
+                  Market Map is reserved for geographic visualization. For now, use Database and Calendar in Discovery, or switch to Market Intel for analytics and concentration insights.
                 </div>
               </div>
             ) : null}
@@ -6240,7 +6228,7 @@ useEffect(() => {
                         <div style={{ position: "relative", display: "grid", gap: "7px", minWidth: 0, maxWidth: "920px" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "7px", color: "#67e8f9", fontSize: "9.5px", fontWeight: 950, letterSpacing: "0.18em", textTransform: "uppercase" }}>
                             <span style={{ width: "7px", height: "7px", borderRadius: "999px", background: "#5eead4", boxShadow: "0 0 12px rgba(94,234,212,0.54)" }} />
-                            MARKET VIEW LIVE INTELLIGENCE
+                            MARKET INTEL LIVE INTELLIGENCE
                           </div>
                           <div style={{ color: "#f8fbff", fontSize: isMobileViewport ? "27px" : "32px", lineHeight: 1, fontWeight: 950 }}>
                             Capital Markets Conference Intelligence
@@ -6551,7 +6539,7 @@ useEffect(() => {
                       <div style={{ border: "1px solid rgba(96,165,250,0.18)", borderRadius: "16px", background: "rgba(6,22,40,0.52)", padding: "20px 18px", color: "#c7dcf6", fontSize: "15px", lineHeight: 1.5 }}>
                         No conferences match this calendar view.
                         <br />
-                        Try clearing filters or selecting a broader market view.
+                        Try clearing filters or selecting a broader filtered view.
                       </div>
                     ) : (
                       <div style={{ display: "grid", gap: "14px", minWidth: 0 }}>
@@ -7346,7 +7334,7 @@ useEffect(() => {
             {dashboardMode === "market" && workspaceViewMode === "database" ? (
             filteredEvents.length === 0 ? (
               <div style={{ border: "1px solid rgba(96,165,250,0.2)", borderRadius: "12px", background: "rgba(8,24,42,0.68)", padding: "18px 16px", color: "#c7dcf6", fontSize: "15px", lineHeight: 1.45 }}>
-                No current results for this market view, try refining your search.
+                No current results for this filtered view, try refining your search.
               </div>
             ) : (
             <>
@@ -7887,7 +7875,7 @@ useEffect(() => {
                         cursor: "pointer",
                         textAlign: "left",
                       }}
-                      title="View related events in market view"
+                      title="View related events in Discovery"
                     >
                       {relatedLine} <span style={{ opacity: 0.85 }}>→</span>
                     </button>
@@ -8101,7 +8089,7 @@ useEffect(() => {
             <div style={{ marginBottom: "2px", textAlign: "center", display: "grid", justifyItems: "center" }}>
               <div style={{ color: "#dbeafe", fontWeight: 900, fontSize: "20px", lineHeight: 1.05, marginBottom: "6px" }}>Control Panel</div>
               <div style={{ color: "#9db4d3", fontSize: "13px", lineHeight: 1.35, maxWidth: "230px", width: "100%", textAlign: "left", justifySelf: "stretch" }}>
-                Export, save, sync, and manage this market view.
+                Export, save, sync, and manage this filtered view.
               </div>
             </div>
 
@@ -8126,7 +8114,7 @@ useEffect(() => {
             </div>
             <div style={{ padding: "0 14px 14px 14px" }}>
               <div style={{ color: "#c6d7ee", fontSize: "13px", marginBottom: "12px", lineHeight: 1.4 }}>
-                Turn this market view into a live calendar workflow.
+                Turn this filtered view into a live calendar workflow.
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px", marginBottom: "2px" }}>
                 {[
@@ -8242,7 +8230,7 @@ useEffect(() => {
                   markToolbarAction("view");
                   saveCurrentView();
                 }}
-                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local market view preset.")}
+                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local filter set.")}
                 onMouseLeave={() => setToolbarHelpText("")}
                 style={{
                   height: "38px",
@@ -8261,7 +8249,7 @@ useEffect(() => {
                   padding: "0 10px 0 12px",
                 }}
               >
-                <span>Save Market View</span>
+                <span>Save Filter Set</span>
                 <span style={{ opacity: 0.95, display: "inline-flex", alignItems: "center" }}>
                     <span style={{ color: "#7ad6c8" }}><QuickActionIcon kind="saveView" /></span>
                   </span>
@@ -8440,11 +8428,11 @@ useEffect(() => {
             >
               <div style={{ display: "inline-flex", alignItems: "center", gap: "9px", fontSize: "12px", fontWeight: 900, letterSpacing: "0.12em", textTransform: "uppercase", color: "#f1f7ff" }}>
                 <span style={{ width: "18px", height: "18px", color: "#9ec5ff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RightRailSectionIcon kind="views" /></span>
-                SAVED VIEWS
+                SAVED FILTER SETS
               </div>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                 <span style={{ color: "#9fc3e7", fontSize: "12px", fontWeight: 700 }}>
-                  {savedViews.length} saved
+                  {savedViews.length} {savedViews.length === 1 ? "set" : "sets"}
                 </span>
                 <span style={{ color: "#9fb6d4", fontSize: "14px", lineHeight: 1 }}>{savedMarketViewsOpen ? "▾" : "▸"}</span>
               </span>
@@ -8472,7 +8460,7 @@ useEffect(() => {
                               cursor: "pointer",
                               padding: "0 6px",
                             }}
-                            title="Delete saved view"
+                            title="Delete Filter Set"
                           >
                             ✕
                           </button>
@@ -8480,15 +8468,15 @@ useEffect(() => {
                         <div style={{ color: "#93c5fd", fontSize: "10.5px", marginBottom: "8px" }}>
                           {(v.eventCount ?? 0)} events • Updated {new Date(v.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         </div>
-                        <button type="button" onClick={() => loadSavedView(v.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load</button>
+                        <button type="button" onClick={() => loadSavedView(v.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load Filter Set</button>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <div style={{ color: "#9fb6d4", fontSize: "12.5px", lineHeight: 1.4, padding: "0 14px 14px 14px" }}>
-                    No saved views yet.
+                    No saved filter sets yet.
                     <br />
-                    Save your current filters to return to this market view later.
+                    Save your current filters to return to this filtered view later.
                   </div>
                 )}
               </>

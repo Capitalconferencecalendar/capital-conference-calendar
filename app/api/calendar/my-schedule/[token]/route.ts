@@ -1,12 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { getSupabaseConfig } from "../../../../../lib/supabase/config";
 import { getApprovedEventsByIds } from "../../../../../lib/discoveryDataset";
 import { buildScheduleCalendarExport } from "../../../../../lib/scheduleCalendarExport";
+import { recordCalendarDelivery } from "../../../../../lib/calendarFeedServer";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 
 export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
+  const started = Date.now();
+  let feedId: string | undefined;
   if (!/^[0-9a-f]{64}$/.test(token)) return new Response(null, { status: 404, headers });
   const config = getSupabaseConfig();
   if (!config) return new Response("Calendar feed unavailable.", { status: 503, headers });
@@ -19,14 +23,23 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
     if (error) throw error;
     if (!data?.length) return new Response(null, { status: 404, headers });
 
+    feedId = data[0].feed_id as string | undefined;
     const ids = data.flatMap((row: { event_id: string | null }) => row.event_id ? [row.event_id] : []);
     const events = await getApprovedEventsByIds(ids);
-    const { content } = buildScheduleCalendarExport(events, "My Event Schedule");
+    const { content, eventCount } = buildScheduleCalendarExport(events, "My Event Schedule");
+    if (feedId) {
+      const id = feedId;
+      after(() => recordCalendarDelivery("schedule", id, true, "200", eventCount, Date.now() - started));
+    }
     return new Response(content, {
       status: 200,
       headers: { ...headers, "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="my-event-schedule.ics"' },
     });
   } catch {
+    if (feedId) {
+      const id = feedId;
+      after(() => recordCalendarDelivery("schedule", id, false, "503", 0, Date.now() - started));
+    }
     return new Response("Calendar feed unavailable.", { status: 503, headers });
   }
 }

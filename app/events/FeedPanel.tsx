@@ -213,7 +213,7 @@ export default function FeedPanel({ feedUrl, siteUrl }: FeedPanelProps) {
           marginBottom: "12px",
         }}
       >
-        Current Market View
+        Current Filtered View
       </div>
 
       <h2 style={{ margin: "0 0 10px 0", fontSize: "22px", lineHeight: 1.2, color: "#0f172a" }}>
@@ -225,7 +225,7 @@ export default function FeedPanel({ feedUrl, siteUrl }: FeedPanelProps) {
       </div>
 
       <div style={{ fontSize: "12px", color: "#64748b", lineHeight: 1.5, marginBottom: "14px" }}>
-        Your filters create a live market view. Add it to your calendar once, and matching conferences will continue updating automatically.
+        Your filters create a live filtered view. Add it to your calendar once, and matching conferences will continue updating automatically.
       </div>
 
       <div

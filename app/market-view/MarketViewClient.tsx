@@ -13,6 +13,7 @@ import { useSavedViews, normalizeSavedViewFilters, type SavedViewFilters } from 
 import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { accountsEnabled } from "../../lib/accountsVisibility";
+import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 
 const quickActions = ["Clear", "Share Selected", "Save Market View", "Save Selected", "Add to Schedule"];
 
@@ -487,7 +488,7 @@ function buildMarketViewRequest(
   appendMany(params, "state", filters.state);
   appendMany(params, "city", filters.cities);
   appendMany(params, "industry", filters.sectorThemes);
-  appendMany(params, "industry", filters.publicCompanySectors);
+  appendMany(params, "publicCompanySector", filters.publicCompanySectors);
   appendMany(params, "conferenceType", filters.conferenceType);
   appendMany(params, "issuerParticipation", filters.issuerParticipation);
   appendMany(params, "targetAudience", filters.targetAudience);
@@ -497,6 +498,28 @@ function buildMarketViewRequest(
   appendMany(params, "marketCap", filters.marketCap);
   appendMany(params, "organizer", filters.organizer);
   appendMany(params, "investmentFocus", filters.marketFocus);
+  return params;
+}
+
+function buildMarketCalendarParams(filters: FiltersState, filterMode: FilterMatchMode) {
+  const params = new URLSearchParams();
+  appendMany(params, "country", filters.country);
+  appendMany(params, "region", filters.region);
+  appendMany(params, "state", filters.state);
+  appendMany(params, "city", filters.cities);
+  appendMany(params, "industry", filters.sectorThemes);
+  appendMany(params, "publicCompanySector", filters.publicCompanySectors);
+  appendMany(params, "conferenceType", filters.conferenceType);
+  appendMany(params, "issuerParticipation", filters.issuerParticipation);
+  appendMany(params, "targetAudience", filters.targetAudience);
+  appendMany(params, "companyParticipants", filters.companyParticipants);
+  appendMany(params, "eventFeatures", filters.eventFeatures);
+  appendMany(params, "accessModel", filters.accessModel);
+  appendMany(params, "marketCap", filters.marketCap);
+  appendMany(params, "organizer", filters.organizer);
+  appendMany(params, "investmentFocus", filters.marketFocus);
+  if (filters.dateRange !== "all") params.set("dateRange", filters.dateRange);
+  if (filterMode === "or") params.set("filterMode", "or");
   return params;
 }
 
@@ -672,6 +695,11 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   const activeForecastMode = forecastModes[signalTab];
   const filterOptions = marketPage.filterOptions || initialPage.filterOptions;
   const hasActiveFilters = !isDefaultFilters(filters);
+  const openMarketCalendar = (platform: "google" | "apple" | "outlook") => {
+    const params = viewScope === "filtered" ? buildMarketCalendarParams(filters, filterMode) : new URLSearchParams();
+    params.set("name", "Capital Conference Calendar - Market Intel");
+    void openCalendarSubscription(platform, params);
+  };
   const displayPage = viewScope === "filtered" ? marketPage : initialPage;
   const displayAggregates = displayPage.aggregates;
   const displayAnalytics = displayPage.marketAnalytics;
@@ -944,15 +972,15 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   };
 
   const saveCurrentView = async () => {
-    const name = window.prompt("View name", `Saved View ${savedViews.length + 1}`);
+    const name = window.prompt("Filter Set Name", `Filter Set ${savedViews.length + 1}`);
     if (name === null) return;
     try {
       setViewActionMessage("");
       const scopedFilters = viewScope === "filtered" ? filters : DEFAULT_FILTERS;
       const id = await createSavedView({ name, source: "market-view", filters: scopedFilters, filterMode, searchQuery: "", fromDate: "", toDate: "", eventCount: displayPage.aggregates.events });
-      if (id) setViewActionMessage("View saved to your account.");
+      if (id) setViewActionMessage("Filter set saved to your account.");
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not save this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not save this filter set. Try again.");
     }
   };
 
@@ -972,24 +1000,24 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   const renameCurrentView = async (viewId: string) => {
     const view = savedViews.find((item) => item.id === viewId);
     if (!view) return;
-    const name = window.prompt("View name", view.name);
+    const name = window.prompt("Filter Set Name", view.name);
     if (name === null) return;
     try {
       setViewActionMessage("");
-      if (await renameSavedView(viewId, name)) setViewActionMessage("View renamed.");
+      if (await renameSavedView(viewId, name)) setViewActionMessage("Filter set renamed.");
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not rename this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not rename this filter set. Try again.");
     }
   };
 
   const removeCurrentView = async (viewId: string) => {
     const view = savedViews.find((item) => item.id === viewId);
-    if (!view || !window.confirm(`Delete saved view "${view.name}"?`)) return;
+    if (!view) return;
     try {
       setViewActionMessage("");
       await deleteSavedView(viewId);
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not delete this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not delete this filter set. Try again.");
     }
   };
 
@@ -1000,7 +1028,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
     if (!viewId) return;
     const view = savedViews.find((item) => item.id === viewId);
     if (!view) {
-      const timer = window.setTimeout(() => setViewActionMessage("Saved view not found in this account."), 0);
+      const timer = window.setTimeout(() => setViewActionMessage("Filter set not found in this account."), 0);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => {
@@ -1594,7 +1622,12 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
 
         <ControlPanel
           description="Export, save, sync, and manage selected conferences."
-          syncDescription="Turn this conference view into a live calendar workflow."
+          syncDescription="Keep this view synced to your calendar. Changes update on your calendar provider's refresh schedule."
+          calendarPlatforms={[
+            { label: "Google", brand: "google", onClick: () => openMarketCalendar("google") },
+            { label: "Apple", brand: "apple", onClick: () => openMarketCalendar("apple") },
+            { label: "Outlook", brand: "outlook", onClick: () => openMarketCalendar("outlook") },
+          ]}
           selectedCount={0}
           calendarSyncHelp={
             <ContextHelpIcon

@@ -1131,7 +1131,7 @@ function getEventFit(event: MarketViewEventInput): EventFit {
 
 function buildWeeklyReadThrough(row: Omit<WeeklyIntensityRow, "intensityScore" | "readThrough">): string {
   if (!row.totalEvents) {
-    return `${row.seasonLanguage} is quiet in the current market view, with no tracked conference supply for this week.`;
+    return `${row.seasonLanguage} is quiet in the current filtered view, with no tracked conference supply for this week.`;
   }
   if (row.issuerAccessEvents && row.investorHeavyEvents) {
     return `${row.seasonLanguage}, with issuer-access and institutional investor concentration both visible across the conference universe.`;
@@ -1940,7 +1940,7 @@ function buildMarketFocusConcentration(events: ScoredEvent[]) {
       dealMakingCount: matches.filter(isDealMakingEvent).length,
       leadingWeek: leadingWeek ? getWeekRange(leadingWeek).label : "",
       leadingCity,
-      interpretation: `${row.label} represents ${pct(row.count, totalLabels)}% of classified investment-focus signals${leadingCity ? `, led by ${leadingCity}` : ""}, shaping the current market view's institutional coverage profile.`,
+      interpretation: `${row.label} represents ${pct(row.count, totalLabels)}% of classified investment-focus signals${leadingCity ? `, led by ${leadingCity}` : ""}, shaping the current filtered view's institutional coverage profile.`,
     };
   });
   return { classifiedEventCount: classified.length, classifiedSignalCount: totalLabels, top3Share, top5Share, hhiScore, concentrationLabel, rows };
@@ -2110,7 +2110,7 @@ function buildSeasonPulse(weekly: WeeklyIntensityRow[], asOfDate: string) {
     strongestSeasonLanguage,
     monthlyCounts,
     interpretation: strongest
-      ? `${strongestSeasonLanguage} is the strongest visible phase in the current market view, led by the week of ${strongest.label}.`
+      ? `${strongestSeasonLanguage} is the strongest visible phase in the current filtered view, led by the week of ${strongest.label}.`
       : "No dated conference season pulse is available for this view.",
   };
 }
@@ -2149,7 +2149,7 @@ function completeCalendarWeeks(weekly: WeeklyIntensityRow[]): WeeklyIntensityRow
         topCity: "",
         seasonLanguage: seasonLanguageForWeek(cursor, 0, 1),
         intensityScore: 0,
-        readThrough: `${seasonLanguageForWeek(cursor, 0, 1)} is quiet in the current market view, with no tracked conference supply for this week.`,
+        readThrough: `${seasonLanguageForWeek(cursor, 0, 1)} is quiet in the current filtered view, with no tracked conference supply for this week.`,
       });
     }
   }

@@ -23,6 +23,7 @@ import { useWorkspaceEventTitles } from "../../lib/useWorkspaceEventTitles";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { accountsEnabled } from "../../lib/accountsVisibility";
 
+import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 export type WorkspaceEvent = {
   id: string;
   title: string;
@@ -1838,7 +1839,7 @@ export default function EventsClient({
     filters.state.forEach((value) => params.append("state", value));
     filters.cities.forEach((value) => params.append("city", value));
     filters.sectorThemes.forEach((value) => params.append("industry", value));
-    filters.publicCompanySectors.forEach((value) => params.append("industry", value));
+    filters.publicCompanySectors.forEach((value) => params.append("publicCompanySector", value));
     filters.conferenceType.forEach((value) => params.append("conferenceType", value));
     filters.issuerParticipation.forEach((value) => params.append("issuerParticipation", value));
     filters.targetAudience.forEach((value) => params.append("targetAudience", value));
@@ -1955,7 +1956,7 @@ export default function EventsClient({
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; clear: () => void }> = [];
     if (scheduledOnly) {
-      chips.push({ key: "scheduledOnly", label: "Viewing My Event Schedule", clear: () => setScheduledOnly(false) });
+      chips.push({ key: "scheduledOnly", label: "Viewing Schedule", clear: () => setScheduledOnly(false) });
     }
     if (searchQuery.trim()) {
       chips.push({
@@ -2543,7 +2544,7 @@ useEffect(() => {
       pushCandidate(
         "city_comp",
         `${cityTop[0]} stays ahead of ${citySecond[0]}`,
-        `${cityTop[0]} leads by ${cityTop[1] - citySecond[1]} events in this filtered market view.`,
+        `${cityTop[0]} leads by ${cityTop[1] - citySecond[1]} events in this filtered view.`,
         { type: "city", value: cityTop[0] },
         cityTop[1] - citySecond[1] + 1,
         "location",
@@ -3156,7 +3157,7 @@ useEffect(() => {
         label: "ORGANIZER MOMENTUM",
         badge: `${organizerEvents.length} events`,
         headline: label,
-        body: `${organizerEvents.length} upcoming events from ${label} are concentrated in ${focus} programming within this market view.`,
+        body: `${organizerEvents.length} upcoming events from ${label} are concentrated in ${focus} programming within this filtered view.`,
         cta: "View organizer activity →",
         action: { kind: "analysis", action: { type: "organizer", value: label } },
       });
@@ -3349,7 +3350,7 @@ useEffect(() => {
       if (await addToSchedule(eventIds)) {
         setSelectedEvents([]);
         setScheduleActionMessage("");
-        recordActivity("view", "Added events to My Event Schedule", `${eventIds.length} events selected`);
+        recordActivity("view", "Added events to Schedule", `${eventIds.length} events selected`);
       }
     } catch {
       setScheduleActionMessage("Could not add events to your schedule. Try again.");
@@ -3358,7 +3359,7 @@ useEffect(() => {
 
   const removeScheduledEvent = async (eventId: string) => {
     try {
-      if (await removeFromSchedule(eventId)) recordActivity("view", "Removed event from My Event Schedule", "1 event removed");
+      if (await removeFromSchedule(eventId)) recordActivity("view", "Removed event from Schedule", "1 event removed");
     } catch {
       setScheduleActionMessage("Could not remove the event. Try again.");
     }
@@ -3370,7 +3371,7 @@ useEffect(() => {
         setScheduleManageOpen(false);
         setScheduledOnly(false);
         setScheduleActionMessage("");
-        recordActivity("view", "Cleared My Event Schedule");
+        recordActivity("view", "Cleared Schedule");
       }
     } catch {
       setScheduleActionMessage("Could not clear your schedule. Try again.");
@@ -3517,16 +3518,16 @@ useEffect(() => {
   };
 
   const saveCurrentView = async () => {
-    const name = window.prompt("View name", `Saved View ${savedViews.length + 1}`);
+    const name = window.prompt("Filter Set Name", `Filter Set ${savedViews.length + 1}`);
     if (name === null) return;
     try {
       setViewActionMessage("");
       const id = await createSavedView({ name, source: "discovery", filters, filterMode, searchQuery, fromDate, toDate, eventCount: discoveryPage.total });
       if (!id) return;
-      recordActivity("view", `Saved view: ${name.trim()}`, `${discoveryPage.total} events`);
-      setViewActionMessage("View saved to your account.");
+      recordActivity("view", `Saved filter set: ${name.trim()}`, `${discoveryPage.total} events`);
+      setViewActionMessage("Filter set saved to your account.");
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not save this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not save this filter set. Try again.");
     }
   };
 
@@ -3547,35 +3548,33 @@ useEffect(() => {
     setSelectedEvents([]);
     setScheduledOnly(false);
     setActiveQuickView("");
-    recordActivity("view", `Loaded view: ${view.name}`, `${view.eventCount ?? "Saved"} events`);
+    recordActivity("view", `Loaded filter set: ${view.name}`, `${view.eventCount ?? "Saved"} events`);
     scrollToResultsAnchor();
   };
 
   const deleteSavedView = async (viewId: string) => {
     const target = savedViews.find((v) => v.id === viewId);
     if (!target) return;
-    const confirmed = window.confirm(`Delete saved view "${target.name}"?`);
-    if (!confirmed) return;
     try {
       setViewActionMessage("");
       if (!await removeSavedView(viewId)) return;
-      recordActivity("view", `Deleted view: ${target.name}`);
+      recordActivity("view", `Deleted filter set: ${target.name}`);
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not delete this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not delete this filter set. Try again.");
     }
   };
 
   const renameCurrentView = async (viewId: string) => {
     const target = savedViews.find((view) => view.id === viewId);
     if (!target) return;
-    const name = window.prompt("View name", target.name);
+    const name = window.prompt("Filter Set Name", target.name);
     if (name === null) return;
     try {
       setViewActionMessage("");
       if (!await renameSavedView(viewId, name)) return;
-      setViewActionMessage("View renamed.");
+      setViewActionMessage("Filter set renamed.");
     } catch (error) {
-      setViewActionMessage(error instanceof Error ? error.message : "Could not rename this view. Try again.");
+      setViewActionMessage(error instanceof Error ? error.message : "Could not rename this filter set. Try again.");
     }
   };
 
@@ -3586,7 +3585,7 @@ useEffect(() => {
     if (!viewId) return;
     const view = savedViews.find((item) => item.id === viewId);
     if (!view) {
-      setViewActionMessage("Saved view not found in this account.");
+      setViewActionMessage("Filter set not found in this account.");
       return;
     }
     params.delete("savedView");
@@ -3635,7 +3634,7 @@ useEffect(() => {
     if (dateLabel) parts.push(dateLabel);
 
     const compact = parts.filter(Boolean).slice(0, 3);
-    return compact.length ? `CCC · ${compact.join(" · ")}` : "CCC · Current Market View";
+    return compact.length ? `CCC · ${compact.join(" · ")}` : "CCC · Current Filtered View";
   };
 
   const buildCalendarSyncParams = () => {
@@ -3643,18 +3642,7 @@ useEffect(() => {
     const appendMany = (key: string, values: string[]) => {
       values.filter(Boolean).forEach((value) => params.append(key, value));
     };
-    const computedRangeEnd = (() => {
-      if (fromDate || toDate) return { from: fromDate, to: toDate };
-      if (filters.dateRange === "all") return { from: "", to: "" };
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start);
-      end.setDate(end.getDate() + (filters.dateRange === "next30" ? 30 : filters.dateRange === "next60" ? 60 : 90));
-      return {
-        from: start.toISOString().slice(0, 10),
-        to: end.toISOString().slice(0, 10),
-      };
-    })();
+    if (filters.dateRange !== "all") params.set("dateRange", filters.dateRange);
 
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     appendMany("country", filters.country);
@@ -3663,7 +3651,9 @@ useEffect(() => {
     appendMany("city", filters.cities);
     appendMany("industry", filters.sectorThemes);
     appendMany("conferenceType", filters.conferenceType);
+    appendMany("publicCompanySector", filters.publicCompanySectors);
     appendMany("targetAudience", filters.targetAudience);
+    appendMany("issuerParticipation", filters.issuerParticipation);
     appendMany("companyParticipants", filters.companyParticipants);
     appendMany("eventFeatures", filters.eventFeatures);
     appendMany("accessModel", filters.accessModel);
@@ -3671,8 +3661,8 @@ useEffect(() => {
     appendMany("organizer", filters.organizer);
     appendMany("investmentFocus", filters.marketFocus);
     params.set("filterMode", filterMode);
-    if (computedRangeEnd.from) params.set("from", computedRangeEnd.from);
-    if (computedRangeEnd.to) params.set("to", computedRangeEnd.to);
+    if (fromDate) params.set("fromDate", fromDate);
+    if (toDate) params.set("toDate", toDate);
     return params;
   };
 
@@ -3692,26 +3682,7 @@ useEffect(() => {
     if (feedNameValue) params.set("name", feedNameValue);
     params.set("feedKey", createCalendarFeedKey(feedNameValue || "Capital Conference Calendar - Current View", params));
 
-    const queryString = params.toString();
-    const icsPath = queryString ? `/api/ics?${queryString}` : "/api/ics";
-    const icsUrl = `${window.location.origin}${icsPath}`;
-    const webcalUrl = icsUrl.replace(/^https?:\/\//i, "webcal://");
-    const feedName = encodeURIComponent(feedNameValue || "Capital Conference Calendar - Current View");
-
-    if (platform === "Google Calendar") {
-      const googleUrl = `https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcalUrl)}`;
-      window.open(googleUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
-
-    if (platform === "Outlook") {
-      const outlookHelpUrl = `/help/outlook-calendar?feedUrl=${encodeURIComponent(icsUrl)}`;
-      window.open(outlookHelpUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
-
-    // Apple Calendar / generic ICS clients
-    window.open(webcalUrl, "_blank", "noopener,noreferrer");
+    void openCalendarSubscription(platform === "Google Calendar" ? "google" : platform === "Outlook" ? "outlook" : "apple", params);
   };
 
   const openCalendarSync = (platform: "Google Calendar" | "Apple Calendar" | "Outlook") => {
@@ -3897,7 +3868,7 @@ useEffect(() => {
             <div>
               <div style={{ color: "#93c5fd", fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 <span className="ccc-mode-beacon" />
-                Live Market View
+                Live Filtered View
               </div>
               <div style={{ color: "#f8fbff", fontSize: isCompact ? "17px" : "19px", fontWeight: 800, lineHeight: 1.15, marginTop: "2px" }}>
                 {mobileEvents.length} of {events.length} Conferences
@@ -4136,7 +4107,7 @@ useEffect(() => {
                   <button type="button" onClick={() => openCalendarSync("Outlook")} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Outlook</button>
                   <button type="button" onClick={createSelectedIcs} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Download ICS Snapshot</button>
                   {accountsEnabled ? <button type="button" onClick={saveCurrentView} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Save Current View</button> : null}
-                  <button type="button" onClick={shareSelected} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Share Current Market View</button>
+                  <button type="button" onClick={shareSelected} style={{ ...controlStyle, height: "38px", fontWeight: 700 }}>Share Current Filtered View</button>
                   {viewActionMessage ? <div role="status" style={{ color: "#dbeafe", fontSize: "12px" }}>{viewActionMessage}</div> : null}
                   {accountsEnabled ? <div style={{ color: "#9ec0e4", fontSize: "11px", marginTop: "4px" }}>Sign in to save views and lists to your account.</div> : null}
                 </div>
@@ -4277,7 +4248,7 @@ useEffect(() => {
                 </div>
               </div>
               <div style={{ fontSize: "17px", lineHeight: 1.45, fontWeight: 500, color: "#415d7d", maxWidth: "700px" }}>
-                Capital Conference Calendar helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filtered market views, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
+                Capital Conference Calendar helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filter sets, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
               </div>
               <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
                 <button
@@ -4319,7 +4290,7 @@ useEffect(() => {
                     cursor: "pointer",
                   }}
                 >
-                  Explore Market View
+                  Explore Market Intel
                 </button>
                 <button
                   type="button"
@@ -4354,7 +4325,7 @@ useEffect(() => {
               {[
                 {
                   title: "Sync the conferences that matter",
-                  copy: "Create live calendar feeds from the events, cities, industries, organizers, and market views your team cares about.",
+                  copy: "Create live calendar feeds from the events, cities, industries, organizers, and filtered views your team cares about.",
                   bullets: ["Google, Apple, and Outlook", "Live ICS subscription feeds", "Updates as events are added or reclassified"],
                   accent: "#2f6ff3",
                   icon: "sync" as const,
@@ -4368,7 +4339,7 @@ useEffect(() => {
                 },
                 {
                   title: "Find the market before the meeting",
-                  copy: "Use Market View to identify hot weeks, city clusters, audience concentration, organizer activity, and market focus trends.",
+                  copy: "Use Market Intel to identify hot weeks, city clusters, audience concentration, organizer activity, and market focus trends.",
                   bullets: ["Hot weeks", "City clusters", "Audience and market focus signals"],
                   accent: "#f59e0b",
                   icon: "status" as const,
@@ -4414,7 +4385,7 @@ useEffect(() => {
                 </div>
                 <div style={{ fontSize: "24px", lineHeight: 1.08, fontWeight: 900, color: "#ffffff" }}>Discover + Analyze</div>
                 <div style={{ fontSize: "15px", lineHeight: 1.45, color: "#c6d7ea" }}>
-                  Browse conferences in Discovery, review calendar/map views, and use Market View to analyze activity.
+                  Browse conferences in Discovery, review calendar/map views, and use Market Intel to analyze activity.
                 </div>
               </div>
               {!isMobileViewport ? <div style={{ color: "#5d93e8", fontSize: "28px", fontWeight: 900, textAlign: "center" }}>→</div> : null}
@@ -4425,7 +4396,7 @@ useEffect(() => {
                 </div>
                 <div style={{ fontSize: "22px", lineHeight: 1.1, fontWeight: 900, color: "#071a33" }}>Act</div>
                 <div style={{ fontSize: "15px", lineHeight: 1.45, color: "#415d7d" }}>
-                  Sync calendars, save lists, save market views, and share selected events.
+                  Sync calendars, save lists, save filter sets, and share selected events.
                 </div>
               </div>
             </div>
@@ -4477,7 +4448,7 @@ useEffect(() => {
             <section style={{ display: "grid", gap: "20px" }}>
               <img
                 src="/onboarding/get-started-marketview-reference-1.png"
-                alt="Market View analytics preview"
+                alt="Market Intel analytics preview"
                 style={{
                   display: "block",
                   width: "100%",
@@ -4488,7 +4459,7 @@ useEffect(() => {
               />
               <img
                 src="/onboarding/get-started-marketview-reference-2.png"
-                alt="Market View intelligence preview"
+                alt="Market Intel intelligence preview"
                 style={{
                   display: "block",
                   width: "100%",
@@ -4779,7 +4750,7 @@ useEffect(() => {
                   Share a capital markets conference, investor event, roadshow, or industry gathering for potential inclusion in Capital Conference Calendar.
                 </div>
                 <div style={{ color: "#a9bfd8", fontSize: "15px", lineHeight: 1.5, maxWidth: "760px", marginTop: "12px" }}>
-                  Every submission is reviewed before it is added to the index. Qualified events may appear in Discovery, Market View, live calendar feeds, saved market views, and conference intelligence signals.
+                  Every submission is reviewed before it is added to the index. Qualified events may appear in Discovery, Market Intel, live calendar feeds, saved filter sets, and conference intelligence signals.
                 </div>
                 <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "22px" }}>
                   <button
@@ -4898,7 +4869,7 @@ useEffect(() => {
                 },
                 {
                   title: "Reach calendar workflows",
-                  body: "Qualified events may appear in calendar feeds and saved market views that users sync to Google, Apple, and Outlook.",
+                  body: "Qualified events may appear in filtered calendar feeds that users sync to Google, Apple, and Outlook.",
                   icon: "calendar" as const,
                   accent: "#2dd4bf",
                 },
@@ -4960,7 +4931,7 @@ useEffect(() => {
                   ["01", "Submit the URL", "Only the conference website link is required."],
                   ["02", "CCC reviews the event", "We check whether the event fits the capital markets conference index."],
                   ["03", "Details are verified and classified", "Dates, location, organizer, format, participation type, market focus, and event category are reviewed."],
-                  ["04", "Qualified events are added", "Approved events may appear in Discovery, Market View, calendar feeds, and market intelligence signals."],
+                  ["04", "Qualified events are added", "Approved events may appear in Discovery, Market Intel, calendar feeds, and market intelligence signals."],
                 ].map(([num, title, body], index) => (
                   <div
                     key={num}
@@ -5174,7 +5145,7 @@ useEffect(() => {
             >
               <div style={{ color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>Reviewed before inclusion</div>
               <div style={{ color: "#c8d8ec", fontSize: "14.5px", lineHeight: 1.45, maxWidth: "980px" }}>
-                Capital Conference Calendar is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market View intelligence.
+                Capital Conference Calendar is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market Intel.
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 {["URL-first submission", "Reviewed by CCC", "Coverage expanding"].map((badge) => (
@@ -5378,11 +5349,11 @@ useEffect(() => {
                     ? [
                         { t: "Submit the Event URL", b: "Paste the conference website link so CCC can review the event details, organizer, dates, location, and fit.", f: "URL-first submission", kind: "mail" as const, accent: "#6EA8FF" },
                         { t: "Reviewed Before Inclusion", b: "Submitted conferences are reviewed before they are added to protect data quality and user trust.", f: "Verification workflow", kind: "calendar" as const, accent: "#A77DFF" },
-                        { t: "Added to Market Coverage", b: "Qualified events may be added to the database, market views, concentration windows, and calendar feeds.", f: "Coverage expansion", kind: "layers" as const, accent: "#53E0C1" },
+                        { t: "Added to Market Coverage", b: "Qualified events may be added to the database, filtered views, concentration windows, and calendar feeds.", f: "Coverage expansion", kind: "layers" as const, accent: "#53E0C1" },
                       ]
                     : [
                         { t: "Market Intelligence", b: "Track density, active cities, hot weeks, clusters, and participation trends.", f: "Live analysis layer", kind: "radar" as const, accent: "#6EA8FF" },
-                        { t: "Live Calendar Feeds", b: "Turn filtered market views into continuously updating calendar feeds.", f: "Google · Apple · Outlook", kind: "calendar" as const, accent: "#A77DFF" },
+                        { t: "Live Calendar Feeds", b: "Turn filtered views into continuously updating calendar feeds.", f: "Google · Apple · Outlook", kind: "calendar" as const, accent: "#A77DFF" },
                         { t: "Workflow Infrastructure", b: "Built for investors, IR teams, public companies, and capital markets workflows.", f: "Workspace tools", kind: "layers" as const, accent: "#53E0C1" },
                       ]).map((card) => (
                 <div key={card.t} className="ccc-about-feature" style={{ height: "145px", borderRadius: "22px", background: "rgba(4,14,32,.92)", border: "1px solid rgba(110,160,255,.12)", padding: "11px", boxShadow: "0 8px 18px rgba(3,10,24,0.3)", position: "relative", zIndex: 1, display: "grid", gridTemplateRows: "auto auto 1fr auto", rowGap: "4px", overflow: "hidden" }}>
@@ -5830,10 +5801,10 @@ useEffect(() => {
                   markToolbarAction("view");
                   saveCurrentView();
                 }}
-                aria-label="Save current market view"
-                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local market view preset.")}
+                aria-label="Save current filter set"
+                onMouseEnter={() => setToolbarHelpText("Save your current filters as a local filter set.")}
                 onMouseLeave={() => setToolbarHelpText("")}
-                onFocus={() => setToolbarHelpText("Save your current filters as a local market view preset.")}
+                onFocus={() => setToolbarHelpText("Save your current filters as a local filter set.")}
                 onBlur={() => setToolbarHelpText("")}
                 style={{
                   border: activeToolbarAction === "view" ? "1px solid rgba(147,197,253,0.7)" : "1px solid rgba(147,197,253,0.24)",
@@ -5847,7 +5818,7 @@ useEffect(() => {
                   boxShadow: activeToolbarAction === "view" ? "0 0 0 2px rgba(59,130,246,0.2), inset 0 1px 0 rgba(255,255,255,0.08)" : "inset 0 1px 0 rgba(255,255,255,0.04)",
                 }}
               >
-                Save Market View
+                Save Filter Set
               </button>
               <div ref={saveMenuRef} style={{ position: "relative" }}>
                 <button
@@ -6020,7 +5991,7 @@ useEffect(() => {
               <div style={{ border: "1px solid rgba(96,165,250,0.18)", borderRadius: "14px", background: "linear-gradient(180deg, rgba(8,25,44,0.82), rgba(6,18,33,0.9))", padding: "16px", display: "grid", gap: "10px" }}>
                 <div style={{ color: "#e5f0ff", fontSize: "18px", fontWeight: 780 }}>Map</div>
                 <div style={{ color: "#9fc0df", fontSize: "12px", lineHeight: 1.45, maxWidth: "760px" }}>
-                  Market Map is reserved for geographic visualization. For now, use Database and Calendar in Discovery, or switch to Market View for analytics and concentration insights.
+                  Market Map is reserved for geographic visualization. For now, use Database and Calendar in Discovery, or switch to Market Intel for analytics and concentration insights.
                 </div>
               </div>
             ) : null}
@@ -6371,7 +6342,7 @@ useEffect(() => {
                         <div style={{ gridColumn: "1 / -1", display: "grid", gap: "12px", padding: isMobileViewport ? "16px" : "18px", borderRadius: "18px", background: "linear-gradient(180deg, rgba(8,31,55,0.96), rgba(5,20,36,0.98))", border: "1px solid rgba(107,157,210,0.22)", boxShadow: "0 16px 34px rgba(0,0,0,0.16)" }}>
                           <div style={{ display: "grid", gridTemplateColumns: isMobileViewport ? "1fr" : "minmax(0, 1fr) auto", gap: "16px", alignItems: "start" }}>
                             <div style={{ display: "grid", gap: "6px" }}>
-                              <div style={{ color: "#3b82f6", fontSize: "11px", fontWeight: 900, letterSpacing: "0.16em", textTransform: "uppercase" }}>Market View</div>
+                              <div style={{ color: "#3b82f6", fontSize: "11px", fontWeight: 900, letterSpacing: "0.16em", textTransform: "uppercase" }}>Market Intel</div>
                               <div style={{ color: "#f4f8ff", fontSize: "clamp(30px, 2.2vw, 36px)", lineHeight: 1.05, fontWeight: 900, letterSpacing: "-0.035em" }}>Deal &amp; Client Intelligence</div>
                               <div style={{ color: "#b8cce4", fontSize: "13px", lineHeight: 1.35 }}>See where deal activity, issuer access, and client audiences are concentrating.</div>
                             </div>
@@ -6445,7 +6416,7 @@ useEffect(() => {
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
                             <div>
                               <div style={{ color: "#f4f8ff", fontSize: "20px", lineHeight: 1.1, fontWeight: 900 }}>Market Intelligence Signals</div>
-                              <div style={{ color: "#b8cce4", fontSize: "14px", lineHeight: 1.35 }}>Actionable takeaways from the current market view.</div>
+                              <div style={{ color: "#b8cce4", fontSize: "14px", lineHeight: 1.35 }}>Actionable takeaways from the current filtered view.</div>
                             </div>
                             <button
                               type="button"
@@ -7204,7 +7175,7 @@ useEffect(() => {
                       <div style={{ border: "1px solid rgba(96,165,250,0.18)", borderRadius: "16px", background: "rgba(6,22,40,0.52)", padding: "20px 18px", color: "#c7dcf6", fontSize: "15px", lineHeight: 1.5 }}>
                         No conferences match this calendar view.
                         <br />
-                        Try clearing filters or selecting a broader market view.
+                        Try clearing filters or selecting a broader filtered view.
                       </div>
                     ) : (
                       <div style={{ display: "grid", gap: "14px", minWidth: 0 }}>
@@ -8042,7 +8013,7 @@ useEffect(() => {
               <DiscoveryEventSkeletonCards />
             ) : filteredEvents.length === 0 ? (
               <div style={{ border: "1px solid rgba(96,165,250,0.2)", borderRadius: "12px", background: "rgba(8,24,42,0.68)", padding: "18px 16px", color: "#c7dcf6", fontSize: "15px", lineHeight: 1.45 }}>
-                No current results for this market view, try refining your search.
+                No current results for this filtered view, try refining your search.
               </div>
             ) : (
             <>
@@ -8382,10 +8353,10 @@ useEffect(() => {
             onMouseLeave: () => setToolbarHelpText(""),
           },
           {
-            label: "Save Market View",
+            label: "Save Filter Set",
             kind: "saveView" as const,
             accent: "#7ad6c8",
-            description: "Save the current filtered market view to your account.",
+            description: "Save the current filtering criteria to your account.",
             active: activeToolbarAction === "view",
             onClick: () => {
               markToolbarAction("view");
@@ -8438,19 +8409,19 @@ useEffect(() => {
             label: "Add to Schedule",
             kind: "schedule" as const,
             accent: "#6ee7d4",
-            description: "Select event cards first, then add them to My Event Schedule.",
+            description: "Select event cards first, then add them to Schedule.",
             active: activeToolbarAction === "schedule",
             onClick: () => {
               markToolbarAction("schedule");
               void addSelectedToSchedule();
             },
-            onMouseEnter: () => setToolbarHelpText("Add selected event cards to My Event Schedule."),
+            onMouseEnter: () => setToolbarHelpText("Add selected event cards to Schedule."),
             onMouseLeave: () => setToolbarHelpText(""),
           },
         ].filter((action) => accountsEnabled || action.kind === "clear" || action.kind === "share")}
         savedSections={accountsEnabled ? [
           {
-            title: "My Event Schedule",
+            title: "Schedule",
             icon: "lists",
             count: scheduledEventIds.length,
             countLabel: scheduleStatus === "loading" ? "Loading..." : scheduleStatus === "error" ? "Unavailable" : `${scheduledEventIds.length} events`,
@@ -8475,7 +8446,7 @@ useEffect(() => {
                         {scheduledEventIds.map((eventId) => (
                           <div key={eventId} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: "8px", minHeight: "30px", padding: "6px 0", borderBottom: "1px solid rgba(147,197,253,0.10)" }}>
                             <span title={savedEventLabel(eventId)} style={{ color: "#dbeafe", fontSize: "11.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{savedEventLabel(eventId)}</span>
-                            <button type="button" onClick={() => void removeScheduledEvent(eventId)} disabled={scheduleBusy} aria-label={`Remove ${savedEventLabel(eventId)} from My Event Schedule`} title={`Remove ${savedEventLabel(eventId)} from My Event Schedule`} style={{ width: "22px", height: "22px", borderRadius: "6px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "14px", lineHeight: 1, cursor: "pointer", padding: 0 }}>×</button>
+                            <button type="button" onClick={() => void removeScheduledEvent(eventId)} disabled={scheduleBusy} aria-label={`Remove ${savedEventLabel(eventId)} from Schedule`} title={`Remove ${savedEventLabel(eventId)} from Schedule`} style={{ width: "22px", height: "22px", borderRadius: "6px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "14px", lineHeight: 1, cursor: "pointer", padding: 0 }}>×</button>
                           </div>
                         ))}
                       </div>
@@ -8483,14 +8454,14 @@ useEffect(() => {
                   </>
                 ) : (
                   <div style={{ color: "#9fb6d4", fontSize: "12.5px", lineHeight: 1.4 }}>
-                    {scheduleStatus === "anonymous" ? "Sign in to build My Event Schedule." : "Select event cards, then use Add to Schedule."}
+                    {scheduleStatus === "anonymous" ? "Sign in to build Schedule." : "Select event cards, then use Add to Schedule."}
                   </div>
                 )}
               </div>
             ),
           },
           {
-            title: "My Lists",
+            title: "Lists",
             icon: "lists",
             count: savedLists.length,
             countLabel: listsStatus === "loading" ? "Loading..." : listsStatus === "error" ? "Unavailable" : `${savedLists.length} saved`,
@@ -8502,7 +8473,7 @@ useEffect(() => {
               <div style={{ color: "#f2b7c4", fontSize: "12.5px", padding: "0 14px 14px" }}>{listsError} <button type="button" onClick={() => void refreshLists()}>Retry</button></div>
             ) : listsStatus === "anonymous" ? (
               <div style={{ display: "grid", gap: "8px", color: "#9fb6d4", fontSize: "12.5px", padding: "0 14px 14px" }}>
-                <span>Sign in to manage My Lists.</span>
+                <span>Sign in to manage Lists.</span>
                 <button type="button" onClick={() => window.location.assign("/account/sign-in?next=%2Fdiscovery")} style={{ height: "28px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>Create List</button>
               </div>
             ) : (
@@ -8533,29 +8504,29 @@ useEffect(() => {
             ),
           },
           {
-            title: "Saved Views",
+            title: "Saved Filter Sets",
             icon: "views",
             count: savedViews.length,
-            countLabel: viewsStatus === "loading" ? "Loading..." : viewsStatus === "error" ? "Unavailable" : `${savedViews.length} saved`,
+            countLabel: viewsStatus === "loading" ? "Loading..." : viewsStatus === "error" ? "Unavailable" : `${savedViews.length} ${savedViews.length === 1 ? "set" : "sets"}`,
             isOpen: savedMarketViewsOpen,
             onToggle: () => setSavedMarketViewsOpen((value) => !value),
-            children: viewsStatus === "loading" ? <div style={{ color: "#9fb6d4", padding: "0 14px 14px", fontSize: "12.5px" }}>Loading saved views...</div> : viewsStatus === "error" ? <div style={{ color: "#f2b7c4", padding: "0 14px 14px", fontSize: "12.5px" }}>{viewsError} <button type="button" onClick={() => void refreshSavedViews()}>Retry</button></div> : viewsStatus === "anonymous" ? <div style={{ color: "#9fb6d4", padding: "0 14px 14px", fontSize: "12.5px" }}>Sign in to save and load views.</div> : savedViews.length ? (
+            children: viewsStatus === "loading" ? <div style={{ color: "#9fb6d4", padding: "0 14px 14px", fontSize: "12.5px" }}>Loading saved filter sets...</div> : viewsStatus === "error" ? <div style={{ color: "#f2b7c4", padding: "0 14px 14px", fontSize: "12.5px" }}>{viewsError} <button type="button" onClick={() => void refreshSavedViews()}>Retry</button></div> : viewsStatus === "anonymous" ? <div style={{ color: "#9fb6d4", padding: "0 14px 14px", fontSize: "12.5px" }}>Sign in to save and load filter sets.</div> : savedViews.length ? (
               <div style={{ display: "grid", gap: "8px", padding: "0 14px 14px" }}>
                 {savedViews.map((view) => (
                   <div key={view.id} style={{ border: "1px solid rgba(147,197,253,0.18)", borderRadius: "10px", padding: "10px 10px 9px" }}>
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "10px", marginBottom: "4px" }}>
                       <div style={{ color: "#dbeafe", fontSize: "12px", lineHeight: 1.3, fontWeight: 700 }}>{view.name}</div>
-                      <button type="button" onClick={() => void deleteSavedView(view.id)} disabled={viewsBusy} style={{ height: "20px", minWidth: "20px", borderRadius: "6px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "11px", lineHeight: 1, cursor: "pointer", padding: "0 6px" }} title="Delete saved view">✕</button>
+                      <button type="button" onClick={() => void deleteSavedView(view.id)} disabled={viewsBusy} style={{ height: "20px", minWidth: "20px", borderRadius: "6px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "11px", lineHeight: 1, cursor: "pointer", padding: "0 6px" }} title="Delete filter set">✕</button>
                     </div>
                     <div style={{ color: "#93c5fd", fontSize: "10.5px", marginBottom: "8px" }}>{view.eventCount ?? 0} events • Saved {new Date(view.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div>
-                    <button type="button" onClick={() => loadSavedView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load</button>
-                    <button type="button" onClick={() => void renameCurrentView(view.id)} disabled={viewsBusy} style={{ height: "26px", marginLeft: "6px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Rename</button>
+                    <button type="button" onClick={() => loadSavedView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load Filter Set</button>
+                    <button type="button" onClick={() => void renameCurrentView(view.id)} disabled={viewsBusy} style={{ height: "26px", marginLeft: "6px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Rename Filter Set</button>
                   </div>
                 ))}
               </div>
             ) : (
               <div style={{ color: "#9fb6d4", fontSize: "12.5px", lineHeight: 1.4, padding: "0 14px 14px" }}>
-                No saved views yet.<br />Save your current filters to return to this market view later.
+                No saved filter sets yet.<br />Save your current filters to return to this view later.
               </div>
             ),
           },

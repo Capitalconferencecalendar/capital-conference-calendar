@@ -9,7 +9,7 @@ export default function GoogleCalendarGuidePage() {
       heroSubhead="Subscribe once and keep your conference calendar automatically updated as new matching events are added."
       steps={[
         {
-          title: "Build Your Market View",
+          title: "Build Your Filtered View",
           body: "Use Market Calendar filters to define the conferences you want to track by sector, geography, organizer, and event type.",
           callout: "Start with the view you want your team to monitor.",
         },
