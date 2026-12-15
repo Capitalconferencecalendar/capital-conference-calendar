@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/browser";
 import { accountsEnabled } from "../../../lib/accountsVisibility";
+import { notifyCalendarStatusChanged } from "../../../lib/calendarSubscriptionClient";
+import { calendarSubscriptionUrl, openOutlookInstructions } from "../../../lib/calendarSubscriptionOrigin";
+import WorkspaceRail, { type WorkspaceRailProps } from "./WorkspaceRail";
+import styles from "./ControlPanel.module.css";
 
 type CalendarBrand = "google" | "apple" | "outlook";
 type QuickActionKind = "clear" | "share" | "saveView" | "saveSelected" | "schedule";
@@ -41,7 +45,6 @@ type SavedSection = {
 };
 
 type ControlPanelProps = {
-  description: string;
   syncDescription: string;
   selectedCount: number;
   calendarSyncHelp?: ReactNode;
@@ -56,6 +59,7 @@ type ControlPanelProps = {
   panelHeight?: string;
   showCalendarSync?: boolean;
   showQuickActions?: boolean;
+  workspace?: Omit<WorkspaceRailProps, "onCreateList">;
 };
 
 function QuickActionIcon({ kind }: { kind: QuickActionKind }) {
@@ -69,7 +73,7 @@ function QuickActionIcon({ kind }: { kind: QuickActionKind }) {
 function RightRailSectionIcon({ kind }: { kind: SectionIconKind }) {
   const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (kind === "sync") return <svg {...common} aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18" /><path d="M8 14h3M14 14h2M8 17h2" /></svg>;
-  if (kind === "actions") return <svg {...common} aria-hidden="true"><path d="m13 2-9 13h7l-1 7 9-13h-7l1-7Z" /></svg>;
+  if (kind === "actions") return <svg {...common} aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" /><circle cx="10" cy="18" r="2" fill="currentColor" stroke="none" /></svg>;
   if (kind === "lists") return <svg {...common} aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>;
   if (kind === "views") return <svg {...common} aria-hidden="true"><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>;
   return <svg {...common} aria-hidden="true"><path d="M12 2v20" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6" /></svg>;
@@ -102,7 +106,6 @@ const savedSectionStyle: CSSProperties = {
 };
 
 export default function ControlPanel({
-  description,
   syncDescription,
   selectedCount,
   calendarSyncHelp,
@@ -124,6 +127,7 @@ export default function ControlPanel({
   panelHeight = "calc(100vh - 126px)",
   showCalendarSync = true,
   showQuickActions = true,
+  workspace,
 }: ControlPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [calendarMode, setCalendarMode] = useState<"index" | "schedule">("index");
@@ -132,6 +136,19 @@ export default function ControlPanel({
   const [feedStatus, setFeedStatus] = useState("");
   const [feedBusy, setFeedBusy] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
+  const clearAction = quickActions.find((action) => action.kind === "clear");
+  const shareAction = quickActions.find((action) => action.kind === "share");
+
+  const createList = () => {
+    if (!workspace) return;
+    const name = window.prompt("List name", `Saved Conference List ${workspace.lists.items.length + 1}`);
+    if (name === null) return;
+    const selected = [...new Set(workspace.selectedIds)];
+    const ids = selected.length && window.confirm(`Include ${selected.length} selected event${selected.length === 1 ? "" : "s"} in this list?`) ? selected : [];
+    void workspace.lists.create(name, ids).then((id) => {
+      if (id && ids.length) workspace.onProcessed?.(ids);
+    }).catch(() => {});
+  };
 
   useEffect(() => {
     if (!supabase) return;
@@ -183,6 +200,7 @@ export default function ControlPanel({
       const { path } = await response.json() as { path: string };
       setPersonalFeedPath(path);
       setFeedState("ready");
+      notifyCalendarStatusChanged();
     } catch {
       setFeedState("error");
       setFeedStatus("Your Schedule calendar link could not be created.");
@@ -199,13 +217,14 @@ export default function ControlPanel({
       body: JSON.stringify({ feedType: "schedule", provider: platform }),
       cache: "no-store",
       keepalive: true,
-    }).catch(() => {});
-    const feedUrl = new URL(personalFeedPath, window.location.origin).href;
+    }).then((response) => { if (response.ok) notifyCalendarStatusChanged(); }).catch(() => {});
+    const feedUrl = calendarSubscriptionUrl(personalFeedPath);
     const webcalUrl = feedUrl.replace(/^https?:\/\//, "webcal://");
     if (platform === "google") {
       window.open(`https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcalUrl)}`, "_blank", "noopener,noreferrer");
     } else if (platform === "outlook") {
-      window.open(`/help/outlook-calendar?feedUrl=${encodeURIComponent(feedUrl)}`, "_blank", "noopener,noreferrer");
+      const popup = window.open("about:blank", "_blank");
+      if (popup) openOutlookInstructions(popup, feedUrl);
     } else {
       window.open(webcalUrl, "_blank", "noopener,noreferrer");
     }
@@ -220,6 +239,7 @@ export default function ControlPanel({
       const { path } = await response.json() as { path: string };
       setPersonalFeedPath(path);
       setFeedStatus("Calendar link regenerated. Re-subscribe using the new link.");
+      notifyCalendarStatusChanged();
     } catch {
       setFeedStatus("Your Schedule calendar link could not be regenerated.");
     } finally {
@@ -234,11 +254,6 @@ export default function ControlPanel({
     >
       <div style={{ width: "100%", height: "100%", maxHeight: "100%", overflow: "hidden" }}>
         <div style={{ height: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", overscrollBehaviorY: "contain", WebkitOverflowScrolling: "touch", padding: "10px 16px 16px", display: "grid", gridAutoRows: "max-content", alignContent: "start", gap: "4px" }}>
-          <div style={{ marginBottom: 2, textAlign: "center", display: "grid", justifyItems: "center" }}>
-            <div style={{ color: "#dbeafe", fontWeight: 900, fontSize: "20px", lineHeight: 1.05, marginBottom: "6px" }}>Control Panel</div>
-            <div style={{ color: "#9db4d3", fontSize: "13px", lineHeight: 1.35, maxWidth: "230px", width: "100%", textAlign: "left", justifySelf: "stretch" }}>{description}</div>
-          </div>
-
           {showCalendarSync ? <div style={{ padding: 0, overflow: "visible", position: "sticky", top: 0, zIndex: 8, background: "linear-gradient(180deg, rgba(13,35,62,0.98) 0%, rgba(8,25,46,0.96) 100%)", border: "1px solid rgba(88, 145, 230, 0.34)", borderRadius: "10px", boxShadow: "0 0 0 1px rgba(70,120,220,0.12), 0 12px 24px rgba(0,0,0,0.18)" }}>
             <div style={{ width: "100%", minHeight: "42px", padding: "0 14px", color: "#dbeafe", display: "flex", alignItems: "center", gap: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 900, letterSpacing: "0.12em", display: "inline-flex", alignItems: "center", gap: "9px", textTransform: "uppercase" }}>
@@ -282,15 +297,24 @@ export default function ControlPanel({
             <div style={{ width: "100%", height: "40px", padding: "0 4px", color: "#dbeafe", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: "12px", fontWeight: 900, letterSpacing: "0.12em", display: "inline-flex", alignItems: "center", gap: "9px", textTransform: "uppercase" }}>
                 <span style={{ width: "18px", height: "18px", color: "#9ec5ff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RightRailSectionIcon kind="actions" /></span>
-                QUICK ACTIONS
-                {quickActionsHelp}
+                CONTROL PANEL
               </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
-                <span style={{ fontSize: "12px", color: "#8fb3df", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "5px" }}>{selectedCount > 0 ? <span style={{ width: "6px", height: "6px", borderRadius: "999px", background: "#60a5fa", display: "inline-block" }} /> : null}{selectedCount} selected</span>
-              </span>
+              {quickActionsHelp}
             </div>
-            <div style={{ display: "grid", gap: 8, padding: "0 4px 8px" }}>
-              {quickActions.map((action) => {
+            {workspace ? <div className={styles.selectionActions}>
+              <div className={styles.selectionRow}>
+                <span className={styles.selectionCount}>{selectedCount} selected</span>
+                {clearAction ? <button type="button" className={styles.clearSelection} onClick={clearAction.onClick} disabled={clearAction.disabled || selectedCount === 0} aria-label={clearAction.description || clearAction.label} title={clearAction.description}>
+                  <QuickActionIcon kind="clear" />
+                  <span>{clearAction.label}</span>
+                </button> : null}
+              </div>
+              {shareAction ? <button type="button" className={styles.shareAction} onClick={shareAction.onClick} onMouseEnter={shareAction.onMouseEnter} onMouseLeave={shareAction.onMouseLeave} disabled={shareAction.disabled || selectedCount === 0} aria-label={shareAction.description || shareAction.label} title={shareAction.description}>
+                <QuickActionIcon kind="share" />
+                <span>{shareAction.label}</span>
+              </button> : null}
+            </div> : <div style={{ display: "grid", gap: 8, padding: "0 4px 8px" }}>
+              {quickActions.filter((action) => !workspace || action.kind === "clear" || action.kind === "share").map((action) => {
                 const button = (
                   <button
                     type="button"
@@ -311,7 +335,7 @@ export default function ControlPanel({
                 );
                 return action.menu ? <div key={action.label} ref={action.containerRef} style={{ position: "relative" }}>{button}{action.menu}</div> : button;
               })}
-            </div>
+            </div>}
             {quickActionsMessage ? (
               <div style={{ margin: "0 4px 8px", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(96,165,250,0.22)", background: "rgba(15,42,71,0.5)", color: "#bcd5ee", fontSize: "11.5px", fontWeight: 650, lineHeight: 1.35 }}>
                 {quickActionsMessage}
@@ -319,7 +343,7 @@ export default function ControlPanel({
             ) : null}
           </div> : null}
 
-          {savedSections.map((section) => (
+          {savedSections.filter(() => !workspace).map((section) => (
             <div key={section.title} style={savedSectionStyle}>
               <button type="button" onClick={section.onToggle} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", border: "none", background: "transparent", color: "#dbeafe", cursor: section.onToggle ? "pointer" : "default", padding: "0 14px", textAlign: "left", height: "48px" }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "9px", fontSize: "12px", fontWeight: 900, letterSpacing: "0.12em", textTransform: "uppercase", color: "#f1f7ff" }}>
@@ -338,6 +362,8 @@ export default function ControlPanel({
               ) : null}
             </div>
           ))}
+
+          {workspace ? <WorkspaceRail {...workspace} onCreateList={createList} /> : null}
 
           <div style={{ marginTop: "auto", padding: "18px 0 0", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
             {utilityLinks.map((link) => <a className="right-rail-utility-pill" href={link.href} key={link.href}>{link.label}</a>)}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
+import { notifyCalendarStatusChanged } from "../calendarSubscriptionClient";
 
 export type SavedViewFilters = {
   dateRange: "next30" | "next60" | "next90" | "all";
@@ -189,6 +190,7 @@ export function useSavedViews() {
         readVersion.current += 1;
         setViews((previous) => previous.filter((view) => view.id !== viewId));
       }
+      notifyCalendarStatusChanged();
       return true;
     } finally { setBusy(false); }
   }, [currentUserId, supabase, views]);

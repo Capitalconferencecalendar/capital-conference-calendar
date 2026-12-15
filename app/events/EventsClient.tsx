@@ -5,6 +5,7 @@ import AddToCalendar from "../components/AddToCalendar";
 import ConcentrationStrip from "../components/ConcentrationStrip";
 import type { ConcentrationItem } from "../components/ConcentrationStrip";
 import type { MarketViewIntelligence } from "../../lib/marketViewIntelligence";
+import { calendarSubscriptionUrl, openOutlookInstructions } from "../../lib/calendarSubscriptionOrigin";
 
 export type WorkspaceEvent = {
   id: string;
@@ -3382,7 +3383,7 @@ useEffect(() => {
 
     const queryString = params.toString();
     const icsPath = queryString ? `/api/ics?${queryString}` : "/api/ics";
-    const icsUrl = `${window.location.origin}${icsPath}`;
+    const icsUrl = calendarSubscriptionUrl(icsPath);
     const webcalUrl = icsUrl.replace(/^https?:\/\//i, "webcal://");
     const feedName = encodeURIComponent(feedNameValue || "Capital Conference Calendar - Current View");
 
@@ -3393,8 +3394,8 @@ useEffect(() => {
     }
 
     if (platform === "Outlook") {
-      const outlookHelpUrl = `/help/outlook-calendar?feedUrl=${encodeURIComponent(icsUrl)}`;
-      window.open(outlookHelpUrl, "_blank", "noopener,noreferrer");
+      const popup = window.open("about:blank", "_blank");
+      if (popup) openOutlookInstructions(popup, icsUrl);
       return;
     }
 

@@ -13,6 +13,7 @@ type ContextHelpIconProps = {
   items: ContextHelpItem[];
   ariaLabel: string;
   placement?: "top" | "bottom";
+  compact?: boolean;
 };
 
 type PopoverPosition = { left: number; top: number };
@@ -22,6 +23,7 @@ export default function ContextHelpIcon({
   items,
   ariaLabel,
   placement = "bottom",
+  compact = false,
 }: ContextHelpIconProps) {
   const rootRef = useRef<HTMLSpanElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -140,17 +142,17 @@ export default function ContextHelpIcon({
           }
         }}
         style={{
-          width: "24px",
-          height: "24px",
+          width: compact ? "18px" : "24px",
+          height: compact ? "18px" : "24px",
           borderRadius: "999px",
-          border: "1px solid rgba(132,177,229,0.42)",
-          background: "rgba(10,29,51,0.86)",
-          color: "#a9c9ec",
+          border: compact ? "1px solid rgba(132,177,229,0.24)" : "1px solid rgba(132,177,229,0.42)",
+          background: compact ? "rgba(10,29,51,0.35)" : "rgba(10,29,51,0.86)",
+          color: compact ? "#83a6c9" : "#a9c9ec",
           cursor: "pointer",
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: "13px",
+          fontSize: compact ? "10px" : "13px",
           fontWeight: 900,
           lineHeight: 1,
           boxShadow: open ? "0 0 0 2px rgba(96,165,250,0.2)" : "none",

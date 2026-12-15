@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddToCalendar from "../components/AddToCalendar";
 import ControlPanel from "../components/platform/ControlPanel";
+import ContextHelpIcon from "../components/platform/ContextHelpIcon";
 import DiscoveryEventCard from "../components/platform/DiscoveryEventCard";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
 import { buildEventLink, discoveryCardTags, toDateRangeParts, uniqueTrackedEventIds } from "../../lib/discoveryCardHelpers";
 import type { DiscoveryCardMarketContext } from "../../lib/discoveryCardMarketContext";
-import type { SavedViewFilters } from "../../lib/supabase/useSavedViews";
+import type { SavedView, SavedViewFilters } from "../../lib/supabase/useSavedViews";
 import { useEventSchedule, type ScheduleParticipation } from "../../lib/supabase/useEventSchedule";
 import { audienceMarks, participationMarks, selectedAudienceMarks, selectedParticipationMarks } from "../../lib/schedulePlanningMarks";
 import { PlanningGlyph, PlanningMark, planningTone } from "../components/platform/SchedulePlanningMark";
@@ -18,12 +19,13 @@ import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
+import { excludeProcessedSelection } from "../../lib/selectionMembership";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import { overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
 import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/scheduleIntelligencePresentation";
+import { CALENDAR_STATUS_CHANGED_EVENT, openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 import styles from "./MyViewClient.module.css";
 
-import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
 type ListCardsResponse = { events: DiscoveryEvent[]; marketContext: Record<string, DiscoveryCardMarketContext> };
 type DetailStatus = "idle" | "loading" | "ready" | "error";
@@ -52,6 +54,34 @@ function ToolbarIcon({ kind }: { kind: ToolbarIconKind }) {
     all: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   };
   return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>;
+}
+
+function InlineNameEditor({ name, kind, onRename, onError }: { name: string; kind: "list" | "view"; onRename: (name: string) => Promise<boolean>; onError: (message: string) => void }) {
+  const displayKind = kind === "view" ? "filter set" : "list";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const cancelled = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
+  const commit = async () => {
+    if (cancelled.current) { cancelled.current = false; return; }
+    setEditing(false);
+    const next = draft.trim();
+    if (next === name) return;
+    if (!next) { setDraft(name); onError(`Enter a ${displayKind} name.`); return; }
+    setSaving(true);
+    try {
+      if (!await onRename(next)) throw new Error();
+    } catch {
+      setDraft(name);
+      onError(`Could not rename the ${displayKind}. Try again.`);
+    } finally { setSaving(false); }
+  };
+  return editing ? <input ref={input} className={styles.listNameInput} aria-label={`Rename ${displayKind} ${name}`} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={() => void commit()} onKeyDown={(event) => {
+    if (event.key === "Enter") event.currentTarget.blur();
+    if (event.key === "Escape") { cancelled.current = true; setDraft(name); setEditing(false); }
+  }} /> : <button className={styles.listNameButton} type="button" title={`Rename ${displayKind} ${name}`} disabled={saving} onClick={() => { cancelled.current = false; setDraft(name); setEditing(true); }}>{name}</button>;
 }
 type IntelligenceIconKind = "analytics" | "radar" | "layers" | "signal" | "users" | "feature" | "presentation" | "panels" | "network" | "exhibition" | "meeting" | "link" | "calendar" | "profile";
 
@@ -166,6 +196,30 @@ function savedDate(value: string) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+const savedViewFilterLabels: Array<[Exclude<keyof SavedViewFilters, "dateRange">, string]> = [
+  ["country", "Country"], ["region", "Region"], ["state", "State"], ["cities", "City"],
+  ["conferenceType", "Conference Type"], ["sectorThemes", "Industry"],
+  ["publicCompanySectors", "Public Company Sector"], ["marketFocus", "Investment Focus"],
+  ["marketCap", "Market Cap"], ["issuerParticipation", "Issuer Participation"],
+  ["targetAudience", "Audience"], ["companyParticipants", "Company Participants"],
+  ["eventFeatures", "Event Features"], ["accessModel", "Access"], ["organizer", "Organizer"],
+];
+
+function savedViewCriteria(view: SavedView) {
+  const pills: Array<{ key: string; label: string }> = [];
+  const dateRanges = { next30: "Next 30 Days", next60: "Next 60 Days", next90: "Next 90 Days" };
+  if (view.filters.dateRange !== "all") pills.push({ key: "dateRange", label: dateRanges[view.filters.dateRange] });
+  if (view.fromDate || view.toDate) pills.push({ key: "dateWindow", label: `Date: ${view.fromDate ? dateLabel(view.fromDate) : "Start"} – ${view.toDate ? dateLabel(view.toDate) : "Open"}` });
+  if (view.searchQuery.trim()) pills.push({ key: "search", label: `Search: ${view.searchQuery.trim()}` });
+  for (const [key, label] of savedViewFilterLabels) {
+    view.filters[key].forEach((value, index) => {
+      if (value.trim()) pills.push({ key: `${key}-${index}`, label: `${label}: ${value.trim()}` });
+    });
+  }
+  if (pills.length > 1) pills.push({ key: "match", label: view.filterMode === "or" ? "Match Any" : "Match All" });
+  return pills;
+}
+
 function mostCommonScheduledValue(events: DiscoveryEvent[], field: "conferenceType" | "targetAudience" | "industry") {
   const counts = new Map<string, { label: string; count: number }>();
   for (const event of events) {
@@ -180,6 +234,49 @@ function mostCommonScheduledValue(events: DiscoveryEvent[], field: "conferenceTy
 
 type SnapshotIconKind = "schedule" | "lists" | "views" | "bookmark" | "next" | "city" | "category" | "audience" | "sector";
 
+type CalendarStatusResponse = {
+  recentActivityDays: number;
+  schedule: { state: string; lastSuccessfulRetrieval?: string | null };
+  savedFilterSets: { withConfiguredFeeds: number; awaitingFirstRetrieval: number; withRecentActivity: number; withNoRecentActivity: number };
+  filteredFeeds: Array<{ savedViewId: string | null; state: string; lastSuccessfulRetrieval: string | null }>;
+};
+type CalendarStatusState = { phase: "loading" | "ready" | "error"; data?: CalendarStatusResponse };
+
+function CalendarActivityIndicator({ kind, status }: { kind: "schedule" | "views"; status: CalendarStatusState }) {
+  const [open, setOpen] = useState(false);
+  const state = status.phase === "ready" ? status.data : undefined;
+  const counts = state?.savedFilterSets;
+  const scheduleState = state?.schedule.state;
+  const latest = kind === "schedule" ? state?.schedule.lastSuccessfulRetrieval : state?.filteredFeeds
+    .filter((feed) => feed.savedViewId && feed.state !== "revoked")
+    .map((feed) => feed.lastSuccessfulRetrieval).filter((date): date is string => Boolean(date)).sort().at(-1);
+  const lastRetrieval = latest ? ` Last successful retrieval: ${new Date(latest).toLocaleString()}.` : "";
+  let label = status.phase === "loading" ? "Checking calendar" : "Status unavailable";
+  let tone: "red" | "amber" | "green" | "neutral" = "neutral";
+  let explanation = status.phase === "loading" ? "Checking your calendar feed activity." : "Calendar activity could not be loaded. Try again by returning to this page.";
+  if (state && kind === "schedule") {
+    if (scheduleState === "not_configured") { label = "Not configured"; tone = "red"; explanation = "Create a Schedule link in Calendar Sync to begin."; }
+    else if (scheduleState === "awaiting_first_retrieval") { label = "Awaiting retrieval"; tone = "amber"; explanation = "The Schedule feed exists, but no successful calendar retrieval has been observed."; }
+    else if (scheduleState === "recent_activity") { label = "Calendar active"; tone = "green"; explanation = `A calendar client retrieved the Schedule feed within the last ${state.recentActivityDays} days. This does not confirm that the provider has added every event.`; }
+    else if (scheduleState === "no_recent_activity") { label = "No recent activity"; tone = "amber"; explanation = `No successful Schedule feed retrieval was observed in the last ${state.recentActivityDays} days.`; }
+    else if (scheduleState === "revoked") { label = "Revoked"; tone = "neutral"; explanation = "This Schedule link no longer delivers events. Create a new link in Calendar Sync."; }
+  } else if (state && counts) {
+    const { withConfiguredFeeds: configured, awaitingFirstRetrieval: awaiting, withRecentActivity: recent, withNoRecentActivity: stale } = counts;
+    if (!configured) { label = "0 synced sets"; tone = "red"; }
+    else if (recent) { label = `${recent} active ${recent === 1 ? "set" : "sets"}`; tone = "green"; }
+    else if (awaiting) { label = `${awaiting} awaiting retrieval`; tone = "amber"; }
+    else { label = "0 recently active"; tone = "amber"; }
+    explanation = `${configured} configured ${configured === 1 ? "Filter Set" : "Filter Sets"}; ${recent} with recent retrieval, ${awaiting} awaiting retrieval, ${stale} without recent activity. Create a feed using Calendar Sync. Retrieval does not confirm completed synchronization.`;
+  }
+  const tooltip = `${explanation}${lastRetrieval} Calendar refresh timing depends on the provider.`;
+  return <span className={styles.calendarIndicator} data-tone={tone}>
+    <button type="button" className={styles.calendarIndicatorButton} aria-label={`${kind === "schedule" ? "Schedule" : "Saved Filter Sets"} calendar status: ${label}. ${tooltip}`} aria-expanded={open} onClick={() => setOpen(true)} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
+      <span className={styles.calendarIndicatorDot} aria-hidden="true" /><span className={styles.calendarIndicatorLabel}>{label}</span>
+    </button>
+    {open ? <span className={styles.calendarIndicatorTooltip} role="tooltip">{tooltip}</span> : null}
+  </span>;
+}
+
 function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   const common = { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   if (kind === "schedule") return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M8 15h3M14 15h2" /></svg>;
@@ -193,15 +290,29 @@ function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   return <svg {...common}><path d="M4 20V9M10 20V4M16 20v-8M22 20v-5M2 20h22" /></svg>;
 }
 
-function Section({ id, title, description, icon, tone, count, open, onToggle, children, className }: { id: string; title: string; description: string; icon: SnapshotIconKind; tone: "blue" | "teal" | "purple"; count: string; open: boolean; onToggle: () => void; children: React.ReactNode; className?: string }) {
+function Section({ id, title, description, icon, tone, count, open, onToggle, children, className, actions, calendarIndicator }: { id: string; title: string; description: string; icon: SnapshotIconKind; tone: "blue" | "teal" | "purple"; count: string; open: boolean; onToggle: () => void; children: React.ReactNode; className?: string; actions?: React.ReactNode; calendarIndicator?: React.ReactNode }) {
   return (
     <section id={id} className={`${styles.section} ${className || ""}`} data-tone={tone}>
-      <button className={styles.sectionHead} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
+      {actions ? <div className={styles.listSectionHeader} data-expanded={open}>
+        <button className={styles.listSectionTitle} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
+          <span className={styles.sectionIcon}><SnapshotIcon kind={icon} /></span>
+          <span className={styles.sectionText}><span className={styles.sectionName}>{title}</span><span className={styles.sectionDescription}>{description}</span></span>
+        </button>
+        <div className={styles.listSectionActions}>{actions}</div>
+        <button className={styles.listSectionCount} type="button" onClick={onToggle} aria-label={`${open ? "Collapse" : "Expand"} ${title}`} aria-expanded={open} aria-controls={`${id}-content`}><span className={styles.sectionCount}>{count}</span><span className={styles.sectionChevron} aria-hidden="true">›</span></button>
+      </div> : calendarIndicator ? <div className={styles.sectionHeadWithIndicator} data-expanded={open}>
+        <button className={styles.sectionToggleMain} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
+          <span className={styles.sectionIcon}><SnapshotIcon kind={icon} /></span>
+          <span className={styles.sectionText}><span className={styles.sectionName}>{title}</span><span className={styles.sectionDescription}>{description}</span></span>
+        </button>
+        {calendarIndicator}
+        <button className={styles.sectionToggleCount} type="button" onClick={onToggle} aria-label={`${open ? "Collapse" : "Expand"} ${title}`} aria-expanded={open} aria-controls={`${id}-content`}><span className={styles.sectionCount}>{count}</span><span className={styles.sectionChevron} aria-hidden="true">›</span></button>
+      </div> : <button className={styles.sectionHead} type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${id}-content`}>
         <span className={styles.sectionIcon}><SnapshotIcon kind={icon} /></span>
         <span className={styles.sectionText}><span className={styles.sectionName}>{title}</span><span className={styles.sectionDescription}>{description}</span></span>
         <span className={styles.sectionCount}>{count}</span>
         <span className={styles.sectionChevron} aria-hidden="true">›</span>
-      </button>
+      </button>}
       {open ? <div id={`${id}-content`} className={styles.sectionBody}>{children}</div> : null}
     </section>
   );
@@ -209,9 +320,9 @@ function Section({ id, title, description, icon, tone, count, open, onToggle, ch
 
 export default function MyViewClient() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, readRevision, refreshSchedule, addToSchedule, setParticipation } = useEventSchedule();
-  const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, removeEventsFromList } = useMyLists();
-  const { views, status: viewsStatus, error: viewsError, refreshSavedViews } = useSavedViews();
+  const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, readRevision, refreshSchedule, addToSchedule, removeFromSchedule, setParticipation } = useEventSchedule();
+  const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, createList, renameList, deleteList, addEventsToList, removeEventsFromList } = useMyLists();
+  const { views, status: viewsStatus, error: viewsError, busy: viewsBusy, refreshSavedViews, renameSavedView, deleteSavedView } = useSavedViews();
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const [listsOpen, setListsOpen] = useState(false);
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -230,20 +341,28 @@ export default function MyViewClient() {
   const [listsRailOpen, setListsRailOpen] = useState(false);
   const [viewsRailOpen, setViewsRailOpen] = useState(false);
   const [railActionMessage, setRailActionMessage] = useState("");
+  const [calendarStatus, setCalendarStatus] = useState<CalendarStatusState>({ phase: "loading" });
+  const [calendarStatusRefresh, setCalendarStatusRefresh] = useState(0);
+  const lastCalendarStatusRequest = useRef(0);
+  const calendarSignedOut = useRef(false);
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const [selectedScheduleIds, setSelectedScheduleIds] = useState<Set<string>>(new Set());
   const [selectedListIds, setSelectedListIds] = useState<Set<string>>(new Set());
+  const [selectedManagementListIds, setSelectedManagementListIds] = useState<Set<string>>(new Set());
+  const [listRenameError, setListRenameError] = useState("");
+  const [viewActionError, setViewActionError] = useState("");
+  const [bulkListsBusy, setBulkListsBusy] = useState(false);
+  const handledListTarget = useRef<string | null>(null);
   const selectionOwner = useRef<string | null>(null);
   const [scheduleDisplay, setScheduleDisplay] = useState<"compact" | "detailed">("compact");
   const [expandedScheduleIds, setExpandedScheduleIds] = useState<Set<string>>(new Set());
   const [expandedListIds, setExpandedListIds] = useState<Set<string>>(new Set());
-  const [listDisplay, setListDisplay] = useState<"compact" | "detailed">("compact");
+  const [listDisplays, setListDisplays] = useState<Record<string, "compact" | "detailed">>({});
   const [expandedListCardKeys, setExpandedListCardKeys] = useState<Set<string>>(new Set());
   const [listDetails, setListDetails] = useState<Map<string, DiscoveryEvent>>(new Map());
   const [listMarketContext, setListMarketContext] = useState<Record<string, DiscoveryCardMarketContext>>({});
   const [listDetailStatus, setListDetailStatus] = useState<DetailStatus>("idle");
   const [listHydrationRequested, setListHydrationRequested] = useState(false);
-  const loadedListIdsKey = useRef("");
   const listHydrationEpoch = useRef(0);
   const [hoveredListCardId, setHoveredListCardId] = useState<string | null>(null);
   const firstListCardRef = useRef<HTMLElement | null>(null);
@@ -259,6 +378,34 @@ export default function MyViewClient() {
   const selectedEventIds = new Set([...selectedScheduleIds, ...selectedListIds]);
 
   useEffect(() => { detailsRef.current = details; }, [details]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    lastCalendarStatusRequest.current = Date.now();
+    fetch("/api/calendar/status", { cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Calendar status unavailable");
+        return response.json() as Promise<CalendarStatusResponse>;
+      })
+      .then((data) => setCalendarStatus({ phase: "ready", data }))
+      .catch(() => { if (!controller.signal.aborted) setCalendarStatus({ phase: "error" }); });
+    return () => controller.abort();
+  }, [calendarStatusRefresh]);
+
+  useEffect(() => {
+    const refresh = () => setCalendarStatusRefresh((value) => value + 1);
+    const refreshIfStale = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastCalendarStatusRequest.current >= 60_000) refresh();
+    };
+    window.addEventListener(CALENDAR_STATUS_CHANGED_EVENT, refresh);
+    window.addEventListener("focus", refreshIfStale);
+    document.addEventListener("visibilitychange", refreshIfStale);
+    return () => {
+      window.removeEventListener(CALENDAR_STATUS_CHANGED_EVENT, refresh);
+      window.removeEventListener("focus", refreshIfStale);
+      document.removeEventListener("visibilitychange", refreshIfStale);
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -284,13 +431,23 @@ export default function MyViewClient() {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const nextOwner = session?.user.id || null;
+      if (event === "SIGNED_OUT") {
+        calendarSignedOut.current = true;
+        setCalendarStatus({ phase: "error" });
+        setCalendarStatusRefresh((value) => value + 1);
+      }
+      if (event === "SIGNED_IN" && (calendarSignedOut.current || (selectionOwner.current && nextOwner !== selectionOwner.current))) {
+        setCalendarStatus({ phase: "loading" });
+        setCalendarStatusRefresh((value) => value + 1);
+      }
+      if (event === "SIGNED_IN") calendarSignedOut.current = false;
       if (event === "SIGNED_OUT" || (selectionOwner.current && nextOwner !== selectionOwner.current)) {
         setSelectedScheduleIds(new Set());
         setSelectedListIds(new Set());
+        setSelectedManagementListIds(new Set());
         setExpandedListIds(new Set());
         setExpandedListCardKeys(new Set());
         listHydrationEpoch.current += 1;
-        loadedListIdsKey.current = "";
         setListDetails(new Map());
         setListMarketContext({});
         setListDetailStatus("idle");
@@ -305,22 +462,69 @@ export default function MyViewClient() {
   }, [supabase]);
 
   useEffect(() => {
-    if (scheduleStatus !== "ready") return;
-    const currentIds = new Set(eventIds);
-    setSelectedScheduleIds((previous) => {
-      const next = new Set([...previous].filter((id) => currentIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
-  }, [eventIds, scheduleStatus]);
-
-  useEffect(() => {
     if (listsStatus !== "ready") return;
-    const currentIds = new Set(allListEventIds);
-    setSelectedListIds((previous) => {
+    const currentIds = new Set(lists.map((list) => list.id));
+    setSelectedManagementListIds((previous) => {
       const next = new Set([...previous].filter((id) => currentIds.has(id)));
       return next.size === previous.size ? previous : next;
     });
-  }, [allListEventIdsKey, listsStatus]);
+    const target = new URLSearchParams(window.location.search).get("list");
+    if (target && currentIds.has(target) && handledListTarget.current !== target) {
+      handledListTarget.current = target;
+      setListsOpen(true);
+      setExpandedListIds((previous) => new Set(previous).add(target));
+      setListHydrationRequested(true);
+      window.requestAnimationFrame(() => document.getElementById(`my-list-${target}`)?.scrollIntoView({ block: "nearest" }));
+    }
+  }, [lists, listsStatus]);
+
+  const viewList = (id: string) => {
+    setListsOpen(true);
+    setExpandedListIds((previous) => new Set(previous).add(id));
+    setListHydrationRequested(true);
+    window.requestAnimationFrame(() => document.getElementById(`my-list-${id}`)?.scrollIntoView({ block: "nearest" }));
+  };
+
+  const shareLists = async (listIds: string[]) => {
+    const ids = [...new Set(lists.filter((list) => listIds.includes(list.id)).flatMap((list) => list.eventIds))];
+    if (!ids.length) { setRailActionMessage("These lists have no events to share."); return; }
+    if (ids.length > 20) { setRailActionMessage("Sharing the first 20 unique conferences across these lists."); }
+    const found = new Map([...details, ...listDetails]);
+    try {
+      const missing = ids.filter((id) => !found.has(id));
+      for (let offset = 0; offset < missing.length; offset += 25) {
+        const params = new URLSearchParams({ scheduleDetails: "1" });
+        missing.slice(offset, offset + 25).forEach((id) => params.append("eventId", id));
+        const response = await fetch(`/api/events?${params}`, { cache: "no-store" });
+        if (!response.ok) throw new Error();
+        const page = await response.json() as EventPage;
+        page.events.forEach((event) => found.set(event.id, event));
+      }
+      if (ids.some((id) => !found.has(id))) throw new Error();
+      const mailto = buildSelectedEventsMailto(ids.map((id) => found.get(id)!), (event) => event.website || event.sourcePage || `${window.location.origin}/discovery?eventId=${encodeURIComponent(event.id)}`);
+      if (mailto) window.location.href = mailto;
+    } catch {
+      setRailActionMessage("Could not load all conference details for sharing. Your lists are unchanged.");
+    }
+  };
+
+  const deleteSelectedLists = async () => {
+    const ids = [...selectedManagementListIds];
+    if (!ids.length || !window.confirm(`Delete ${ids.length} selected list${ids.length === 1 ? "" : "s"}? Conference records, Schedule, and other lists will remain unchanged.`)) return;
+    setBulkListsBusy(true);
+    setRailActionMessage("");
+    try {
+      for (const id of ids) {
+        if (!await deleteList(id)) throw new Error("Could not delete every selected list. Check the remaining selection and retry.");
+      }
+      setSelectedManagementListIds(new Set());
+      setRailActionMessage(`${ids.length} list${ids.length === 1 ? "" : "s"} deleted.`);
+    } catch (error) {
+      setRailActionMessage(error instanceof Error ? error.message : "Could not delete the selected lists.");
+    } finally {
+      setBulkListsBusy(false);
+    }
+  };
 
   const shareScheduleSelection = () => {
     const selected = [...selectedEventIds].flatMap((id) => details.get(id) || listDetails.get(id) ? [details.get(id) || listDetails.get(id)!] : []);
@@ -398,7 +602,18 @@ export default function MyViewClient() {
   }, [scheduleStatus, eventIdsKey, readRevision, detailRetry]);
 
   useEffect(() => {
-    if (listsStatus !== "ready" || !listHydrationRequested || !allListEventIds.length || loadedListIdsKey.current === allListEventIdsKey) return;
+    if (listsStatus !== "ready" || !listHydrationRequested) return;
+    const retainedIds = new Set(allListEventIds);
+    const retained = new Map([...listDetails].filter(([id]) => retainedIds.has(id)));
+    if (retained.size !== listDetails.size) {
+      setListDetails(retained);
+      setListMarketContext((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => retainedIds.has(id))));
+    }
+    const idsToFetch = allListEventIds.filter((id) => !retained.has(id) || !listMarketContext[id]);
+    if (!idsToFetch.length) {
+      setListDetailStatus("ready");
+      return;
+    }
     const controller = new AbortController();
     const epoch = listHydrationEpoch.current;
     setListDetailStatus("loading");
@@ -416,16 +631,15 @@ export default function MyViewClient() {
           Object.assign(context, page.marketContext);
         }
         if (!controller.signal.aborted && epoch === listHydrationEpoch.current) {
-          loadedListIdsKey.current = ids.join("\0");
-          setListDetails(found);
-          setListMarketContext(context);
+          setListDetails((previous) => new Map([...previous, ...found]));
+          setListMarketContext((previous) => ({ ...previous, ...context }));
           setListDetailStatus("ready");
         }
       } catch {
         if (!controller.signal.aborted && epoch === listHydrationEpoch.current) setListDetailStatus("error");
       }
     }
-    void hydrateList(allListEventIds);
+    void hydrateList(idsToFetch);
     return () => controller.abort();
   }, [listsStatus, listHydrationRequested, allListEventIdsKey]);
 
@@ -572,8 +786,8 @@ export default function MyViewClient() {
   const derivedValue = (value: string) => derivedStatsReady ? value : derivedStatsLoading ? "…" : "—";
   const activityStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
     { label: "Scheduled Events", value: scheduleStatus === "ready" ? String(eventIds.length) : scheduleStatus === "loading" ? "…" : "—", icon: "schedule", accent: "#38bdf8" },
-    { label: "Saved Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—", icon: "lists", accent: "#2dd4bf" },
-    { label: "Saved Views", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—", icon: "views", accent: "#a78bfa" },
+    { label: "Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—", icon: "lists", accent: "#2dd4bf" },
+    { label: "Saved Filter Sets", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—", icon: "views", accent: "#a78bfa" },
     { label: "Next Event", value: derivedValue(nextEvent), icon: "next", accent: "#fbbf24" },
   ];
   const profileStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
@@ -589,6 +803,7 @@ export default function MyViewClient() {
         <div style={{ height: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", overscrollBehaviorY: "contain", WebkitOverflowScrolling: "touch", paddingRight: "4px", paddingBottom: "6px" }}>
           <SharedFilterRail
             filters={emptyFilters}
+            clearDisabled
             filterOptions={railOptions}
             openSections={railSectionsOpen}
             onToggleSection={(section) => setRailSectionsOpen((previous) => ({ ...previous, [section]: !previous[section] }))}
@@ -603,7 +818,7 @@ export default function MyViewClient() {
               const param = discoveryFilterParams[key];
               if (param) openDiscovery(new URLSearchParams({ [param]: value }));
             }}
-            onClear={() => openDiscovery()}
+            onClear={() => {}}
             filterMatchingControl={<FilterMatchingControl value="and" onChange={(mode) => openDiscovery(new URLSearchParams({ filterMode: mode }))} minimal />}
             quickFeeds={[
               { key: "investor", title: "Investor Conferences", color: "#3b82f6", icon: "investor", count: quickFeedCounts.investorConferences, onClick: () => {
@@ -637,12 +852,12 @@ export default function MyViewClient() {
           <div className={styles.heroCopy}>
             <div className={styles.eyebrow}>Personal Conference Workspace</div>
             <h1 className={styles.heading}>Your Conference Workspace</h1>
-            <p className={styles.intro}>Manage your conference schedule, event lists and saved market views in one place.</p>
+            <p className={styles.intro}>Manage your conference schedule, event lists and saved filter sets in one place.</p>
           </div>
         </header>
         <div className={styles.snapshot} aria-label="Personal Schedule Snapshot">
           {[activityStats, profileStats].map((row, index) => (
-            <div className={styles.snapshotRow} key={index}>
+            <div className={`${styles.snapshotRow} ${index === 0 ? styles.snapshotRowCompact : styles.snapshotRowProfile}`} key={index}>
               {row.map(({ label, value, icon, accent }) => (
                 <div className={styles.snapshotItem} key={label}>
                   <span className={styles.snapshotIcon} style={{ color: accent }}><SnapshotIcon kind={icon} /></span>
@@ -653,9 +868,9 @@ export default function MyViewClient() {
             </div>
           ))}
         </div>
-        {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen My View.</div> : null}
+        {signedOut ? <div className={styles.state}>Your session has ended. <Link href="/account/sign-in?next=%2Fmy-view">Sign in</Link> to reopen Workspace.</div> : null}
 
-        <Section id="my-schedule" className={styles.scheduleSection} title="My Schedule" description="Manage your planned conference attendance and participation." icon="schedule" tone="blue" count={countLabel(scheduleStatus, eventIds.length, eventIds.length === 1 ? "event" : "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)}>
+        <Section id="my-schedule" className={styles.scheduleSection} title="Schedule" description="Manage planned conference attendance and participation." icon="schedule" tone="blue" count={countLabel(scheduleStatus, eventIds.length, eventIds.length === 1 ? "event" : "events")} open={scheduleOpen} onToggle={() => setScheduleOpen((value) => !value)} calendarIndicator={<CalendarActivityIndicator kind="schedule" status={calendarStatus} />}>
           {scheduleStatus === "ready" && eventIds.length ? <div className={styles.scheduleToolbar}>
             <div className={styles.toolbarTop}>
               <div className={styles.displayMode} role="group" aria-label="Schedule display">
@@ -667,7 +882,7 @@ export default function MyViewClient() {
                 <button type="button" onClick={() => setExpandedScheduleIds(new Set())}><ToolbarIcon kind="collapse" />Collapse All</button>
               </div>
             </div>
-            <div className={styles.scheduleFilters} aria-label="Filter My Schedule">
+            <div className={styles.scheduleFilters} aria-label="Filter Schedule">
               {scheduleFilters.map((filter) => {
                 const count = entries.filter(filter.matches).length;
                 const mark = participationMarks.find(({ key }) => key === filter.markKey);
@@ -787,33 +1002,36 @@ export default function MyViewClient() {
           {participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
         </Section>
 
-        <Section id="my-lists" title="My Saved Lists" description="Track, research and evaluate conferences of interest." icon="lists" tone="teal" count={countLabel(listsStatus, lists.length, "lists")} open={listsOpen} onToggle={() => setListsOpen((value) => !value)}>
+        <Section id="my-lists" title="Lists" description="Organize, research and evaluate conferences of interest." icon="lists" tone="teal" count={countLabel(listsStatus, lists.length, lists.length === 1 ? "list" : "lists")} open={listsOpen} onToggle={() => setListsOpen((value) => !value)} actions={listsStatus === "ready" && lists.length ? <div className={styles.bulkLists}>
+          <label><input className={styles.listSelect} type="checkbox" checked={selectedManagementListIds.size === lists.length} onChange={(event) => setSelectedManagementListIds(event.target.checked ? new Set(lists.map((list) => list.id)) : new Set())} /> Select All Lists</label>
+          {selectedManagementListIds.size ? <><button type="button" disabled={bulkListsBusy || listsBusy} onClick={() => void shareLists([...selectedManagementListIds])}>Share</button><button type="button" disabled={bulkListsBusy || listsBusy} onClick={() => void deleteSelectedLists()}>Delete</button><button type="button" aria-label="Clear list selection" title="Clear list selection" onClick={() => setSelectedManagementListIds(new Set())}>×</button></> : null}
+        </div> : undefined}>
           {listsStatus === "loading" ? <div className={styles.state}>Loading your lists...</div> :
             listsStatus === "error" ? <div className={styles.state}>{listsError}<button className={styles.retry} type="button" onClick={() => void refreshLists()}>Retry</button></div> :
             listsStatus === "ready" && !lists.length ? <div className={styles.state}>No saved lists yet. <Link href="/discovery">Select events in Discovery</Link> to create one.</div> :
             listsStatus === "ready" ? <>
-              <div className={styles.listToolbar}>
-                <div className={styles.displayMode} role="group" aria-label="Saved lists display">
-                  <button type="button" aria-pressed={listDisplay === "compact"} onClick={() => setListDisplay("compact")}><ToolbarIcon kind="cards" />Compact</button>
-                  <button type="button" aria-pressed={listDisplay === "detailed"} onClick={() => setListDisplay("detailed")}><ToolbarIcon kind="list" />Detailed</button>
+              {listRenameError ? <div className={styles.actionError} role="alert">{listRenameError}</div> : null}
+              {lists.map((list) => {
+                const listDisplay = listDisplays[list.id] || "compact";
+                return <div className={styles.listBlock} id={`my-list-${list.id}`} key={list.id}>
+              <div className={styles.listHeader} data-expanded={expandedListIds.has(list.id)}>
+                <input className={styles.listSelect} type="checkbox" aria-label={`Select list ${list.name}`} checked={selectedManagementListIds.has(list.id)} onChange={(event) => setSelectedManagementListIds((previous) => { const next = new Set(previous); if (event.target.checked) next.add(list.id); else next.delete(list.id); return next; })} />
+                <div className={styles.listHeaderMain}>
+                  <InlineNameEditor name={list.name} kind="list" onRename={(name) => renameList(list.id, name)} onError={setListRenameError} />
+                  <div className={styles.listHeaderMeta}>{list.eventIds.length} {list.eventIds.length === 1 ? "event" : "events"} · {list.createdAt ? `Created ${savedDate(list.createdAt)}` : "Saved conference list"}</div>
                 </div>
-                {listDisplay === "compact" ? <div className={styles.expandUtilities}>
-                  <button type="button" onClick={() => setExpandedListCardKeys(new Set(lists.flatMap((list) => list.eventIds.map((id) => `${list.id}:${id}`))))}><ToolbarIcon kind="expand" />Expand All</button>
-                  <button type="button" onClick={() => setExpandedListCardKeys(new Set())}><ToolbarIcon kind="collapse" />Collapse All</button>
-                </div> : null}
-              </div>
-              {lists.map((list) => <div className={styles.listBlock} key={list.id}>
-              <div className={styles.row}>
-                <div className={styles.rowMain}>
-                  <button className={styles.listToggle} type="button" aria-expanded={expandedListIds.has(list.id)} onClick={() => { setListHydrationRequested(true); setExpandedListIds((previous) => { const next = new Set(previous); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next; }); }}>{list.name} <span aria-hidden="true">{expandedListIds.has(list.id) ? "▾" : "▸"}</span></button>
-                  <div className={styles.rowMeta}>{list.eventIds.length} tracked events{list.createdAt ? ` · Created ${savedDate(list.createdAt)}` : ""}</div>
+                <div className={styles.listHeaderControls}>
+                  <div className={styles.displayMode} role="group" aria-label={`${list.name} display`}>
+                    <button type="button" aria-pressed={listDisplay === "compact"} onClick={() => setListDisplays((previous) => ({ ...previous, [list.id]: "compact" }))}><ToolbarIcon kind="table" />Compact</button>
+                    <button type="button" aria-pressed={listDisplay === "detailed"} onClick={() => setListDisplays((previous) => ({ ...previous, [list.id]: "detailed" }))}><ToolbarIcon kind="list" />Detailed</button>
+                  </div>
                 </div>
-                <Link className={styles.rowAction} href={`/discovery?savedList=${encodeURIComponent(list.id)}`}>Load list</Link>
+                <button className={styles.listExpand} type="button" aria-label={`${expandedListIds.has(list.id) ? "Collapse" : "Expand"} ${list.name}`} aria-expanded={expandedListIds.has(list.id)} onClick={() => { setListHydrationRequested(true); setExpandedListIds((previous) => { const next = new Set(previous); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next; }); }}><span aria-hidden="true">›</span></button>
               </div>
               {expandedListIds.has(list.id) ? <div className={styles.listEvents} data-display={listDisplay}>
                 {!list.eventIds.length ? <div className={styles.state}>No tracked events in this list.</div> :
-                  (listDetailStatus === "loading" || listDetailStatus === "idle") ? <div className={styles.state}>Loading tracked events...</div> :
-                  listDetailStatus === "error" ? <div className={styles.state}>Could not load event details. The list is unchanged.</div> :
+                  (listDetailStatus === "loading" || listDetailStatus === "idle") && list.eventIds.every((id) => !listDetails.has(id)) ? <div className={styles.state}>Loading tracked events...</div> :
+                  listDetailStatus === "error" && list.eventIds.every((id) => !listDetails.has(id)) ? <div className={styles.state}>Could not load event details. The list is unchanged.</div> :
                   list.eventIds.map((id, index) => {
                     const event = listDetails.get(id);
                     const scheduled = eventIds.includes(id);
@@ -849,38 +1067,76 @@ export default function MyViewClient() {
                         onCluster={(from, to, city) => openListRange(from, to, city)}
                         onRelated={openListRange} onClassification={openListClassification}
                         isClassificationActive={() => false}
-                      /> : <div className={styles.state}>Conference details unavailable. This event remains in your list.</div>}
-                      <div className={styles.rowActions}>
-                        {scheduled ? <><span className={styles.inSchedule}>In Schedule</span><button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => void removeTrackedScheduled(list.id, id)}>Remove from list</button></> :
-                          <button className={styles.rowActionButton} type="button" disabled={actionBusy || listsBusy} onClick={() => beginPromotion(list.id, id)}>Add to Schedule</button>}
-                      </div>
-                      {promoting?.listId === list.id && promoting.eventId === id ? <ParticipationEditor value={participationDraft} onChange={setParticipationDraft} onSave={() => void saveParticipation()} onCancel={() => setPromoting(null)} saving={actionBusy || scheduleBusy || listsBusy} submitLabel="Add to Schedule" /> : null}
+                      /> : <div className={styles.state}>{listDetailStatus === "loading" ? "Loading conference details..." : "Conference details unavailable. This event remains in your list."}</div>}
                     </div>;
                   })}
                 {participationError ? <div className={styles.actionError} role="alert">{participationError}</div> : null}
               </div> : null}
-            </div>)}
+            </div>; })}
             </> : null}
         </Section>
 
-        <Section id="my-market-views" title="My Market Views" description="Return to your saved conference searches and market filters." icon="bookmark" tone="purple" count={countLabel(viewsStatus, views.length, "views")} open={viewsOpen} onToggle={() => setViewsOpen((value) => !value)}>
-          {viewsStatus === "loading" ? <div className={styles.state}>Loading saved views...</div> :
+        <Section id="my-market-views" title="Saved Filter Sets" description="Access and restore saved conference filtering criteria." icon="bookmark" tone="purple" count={countLabel(viewsStatus, views.length, views.length === 1 ? "set" : "sets")} open={viewsOpen} onToggle={() => setViewsOpen((value) => !value)} calendarIndicator={<CalendarActivityIndicator kind="views" status={calendarStatus} />}>
+          {viewsStatus === "loading" ? <div className={styles.state}>Loading saved filter sets...</div> :
             viewsStatus === "error" ? <div className={styles.state}>{viewsError}<button className={styles.retry} type="button" onClick={() => void refreshSavedViews()}>Retry</button></div> :
-            viewsStatus === "ready" && !views.length ? <div className={styles.state}>No saved views yet. <Link href="/market-view">Open Market View</Link> to save one.</div> :
-            viewsStatus === "ready" ? views.map((view) => <div className={styles.row} key={view.id}>
-              <div className={styles.rowMain}>
-                <div className={styles.rowTitle}>{view.name}</div>
-                <div className={styles.rowMeta}>{view.source === "market-view" ? "Market View" : "Discovery"}{view.eventCount !== null ? ` · ${view.eventCount} events when saved` : ""}{view.createdAt ? ` · Saved ${savedDate(view.createdAt)}` : ""}</div>
-              </div>
-              <Link className={styles.rowAction} href={`/${view.source}?savedView=${encodeURIComponent(view.id)}`}>Load view</Link>
-            </div>) : null}
+            viewsStatus === "ready" && !views.length ? <div className={styles.state}>No saved filter sets yet. <Link href="/market-view">Open Market Intel</Link> to save one.</div> :
+            viewsStatus === "ready" ? <>
+              {viewActionError ? <div className={styles.actionError} role="alert">{viewActionError}</div> : null}
+              {views.map((view) => <div className={styles.savedViewRow} key={view.id}>
+                <div className={styles.savedViewMain}>
+                  <div className={styles.savedViewName}><InlineNameEditor name={view.name} kind="view" onRename={(name) => renameSavedView(view.id, name)} onError={setViewActionError} /></div>
+                  {savedViewCriteria(view).length ? <div className={styles.savedViewPills} aria-label={`Saved filters for ${view.name}`}>
+                    {savedViewCriteria(view).map((pill) => <span className={styles.savedViewPill} key={pill.key}>{pill.label}</span>)}
+                  </div> : null}
+                  <div className={styles.savedViewMeta}>{view.source === "market-view" ? "Market Intel" : "Discovery"}{view.eventCount !== null ? ` · ${view.eventCount} events when saved` : ""}{view.createdAt ? ` · Saved ${savedDate(view.createdAt)}` : ""}</div>
+                </div>
+                <div className={styles.savedViewActions}>
+                  <Link className={styles.savedViewLoad} href={`/${view.source}?savedView=${encodeURIComponent(view.id)}`}>Load Filter Set</Link>
+                  <button className={styles.savedViewDelete} type="button" aria-label={`Delete filter set ${view.name}`} title={`Delete filter set ${view.name}`} disabled={viewsBusy} onClick={() => {
+                    setViewActionError("");
+                    void deleteSavedView(view.id).catch((error) => setViewActionError(error instanceof Error ? error.message : "Could not delete this view. Try again."));
+                  }}>×</button>
+                </div>
+              </div>)}
+            </> : null}
         </Section>
       </section>
 
       <ControlPanel
-          description="Export, save, sync, and manage selected conferences."
           syncDescription="Sync the approved conference index. Your personal schedule is separate."
+          quickActionsHelp={<ContextHelpIcon title="Control Panel" ariaLabel="Help: Control Panel" compact items={[
+            { label: "Selected events", description: "Manage selected conferences in Schedule or Lists below." },
+            { label: "Clear and Share", description: "Clear the current selection or share links to selected conferences." },
+            { label: "Saved Filter Sets", description: "Save and restore conference filtering criteria below." },
+          ]} />}
+          calendarModeIcons={{ index: <SnapshotIcon kind="bookmark" />, schedule: <SnapshotIcon kind="schedule" /> }}
           selectedCount={selectedEventIds.size}
+          workspace={{
+            selectedIds: [...selectedEventIds],
+            onClearSelection: () => { setSelectedScheduleIds(new Set()); setSelectedListIds(new Set()); },
+            onProcessed: (ids) => {
+              setSelectedScheduleIds((previous) => new Set(excludeProcessedSelection([...previous], ids)));
+              setSelectedListIds((previous) => new Set(excludeProcessedSelection([...previous], ids)));
+            },
+            schedule: {
+              ids: eventIds, status: scheduleStatus, busy: scheduleBusy, events: detailStatus === "ready" ? [...details.values()] : null,
+              add: (ids) => addToSchedule(ids),
+              remove: async (ids) => { for (const id of ids) if (!await removeFromSchedule(id)) return false; return true; },
+              view: () => { setScheduleOpen(true); document.getElementById("my-schedule")?.scrollIntoView({ block: "nearest" }); },
+            },
+            lists: {
+              items: lists, status: listsStatus, busy: listsBusy, create: createList,
+              add: addEventsToList, remove: removeEventsFromList, view: viewList,
+              rename: renameList, delete: deleteList,
+              share: (id) => { void shareLists([id]); },
+            },
+            views: {
+              items: views, status: viewsStatus, busy: viewsBusy,
+              create: () => window.location.assign("/market-view"),
+              view: (view) => window.location.assign(`/${view.source}?savedView=${encodeURIComponent(view.id)}`),
+              rename: renameSavedView, delete: deleteSavedView,
+            },
+          }}
           quickActionsMessage={railActionMessage || undefined}
           calendarPlatforms={[
             { label: "Google", brand: "google", onClick: () => openCalendarFeed("Google") },
@@ -888,16 +1144,16 @@ export default function MyViewClient() {
             { label: "Outlook", brand: "outlook", onClick: () => openCalendarFeed("Outlook") },
           ]}
           quickActions={[
-            { label: "Clear", kind: "clear", accent: "#9fc3ff", description: selectedEventIds.size ? "Deselect events." : "Open an unfiltered Discovery view.", onClick: () => selectedEventIds.size ? (setSelectedScheduleIds(new Set()), setSelectedListIds(new Set())) : openDiscovery() },
+            { label: "Clear Selection", kind: "clear", accent: "#9fc3ff", description: "Deselect selected conferences without changing filters.", disabled: selectedEventIds.size === 0, onClick: () => { setSelectedScheduleIds(new Set()); setSelectedListIds(new Set()); } },
             { label: "Share Selected", kind: "share", accent: "#8fd0ff", description: "Open an email draft with links to selected events.", disabled: !selectedEventIds.size, onClick: shareScheduleSelection },
-            { label: "Save Market View", kind: "saveView", accent: "#68d5c3", description: "Open Market View to save its current filters.", onClick: () => window.location.assign("/market-view") },
+            { label: "Save Filter Set", kind: "saveView", accent: "#68d5c3", description: "Open Market Intel to save its current filters.", onClick: () => window.location.assign("/market-view") },
             { label: "Save Selected", kind: "saveSelected", accent: "#f6bd60", description: "Select event cards in Discovery to save them.", onClick: () => setRailActionMessage("Select event cards in Discovery to save them to a list.") },
             { label: "Add to Schedule", kind: "schedule", accent: "#51d6c6", description: "Select event cards in Discovery to add them to your schedule.", onClick: () => setRailActionMessage("Select event cards in Discovery to add them to your schedule.") },
           ]}
           savedSections={[
-            { title: "My Event Schedule", icon: "lists", count: eventIds.length, countLabel: countLabel(scheduleStatus, eventIds.length, "events"), isOpen: scheduleRailOpen, onToggle: () => setScheduleRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-schedule" onClick={() => setScheduleOpen(true)}>Open schedule</a></div> },
-            { title: "My Lists", icon: "lists", count: lists.length, countLabel: countLabel(listsStatus, lists.length, "saved"), isOpen: listsRailOpen, onToggle: () => setListsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-lists" onClick={() => setListsOpen(true)}>Open lists</a></div> },
-            { title: "Saved Views", icon: "views", count: views.length, countLabel: countLabel(viewsStatus, views.length, "saved"), isOpen: viewsRailOpen, onToggle: () => setViewsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-market-views" onClick={() => setViewsOpen(true)}>Open views</a></div> },
+            { title: "Schedule", icon: "lists", count: eventIds.length, countLabel: countLabel(scheduleStatus, eventIds.length, "events"), isOpen: scheduleRailOpen, onToggle: () => setScheduleRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-schedule" onClick={() => setScheduleOpen(true)}>Open schedule</a></div> },
+            { title: "Lists", icon: "lists", count: lists.length, countLabel: countLabel(listsStatus, lists.length, "saved"), isOpen: listsRailOpen, onToggle: () => setListsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-lists" onClick={() => setListsOpen(true)}>Open lists</a></div> },
+            { title: "Saved Filter Sets", icon: "views", count: views.length, countLabel: countLabel(viewsStatus, views.length, "saved"), isOpen: viewsRailOpen, onToggle: () => setViewsRailOpen((value) => !value), children: <div className={styles.state} style={{ padding: "0 14px 12px" }}><a href="#my-market-views" onClick={() => setViewsOpen(true)}>Open filter sets</a></div> },
           ]}
       />
     </div>

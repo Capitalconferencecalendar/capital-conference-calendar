@@ -90,7 +90,7 @@ export function useEventSchedule() {
     const version = ++readVersion.current;
     if (!supabase) {
       setStatus("error");
-      setError("My Event Schedule is unavailable right now.");
+      setError("Schedule is unavailable right now.");
       return;
     }
     if (!background) setStatus("loading");
@@ -128,7 +128,7 @@ export function useEventSchedule() {
     if (version !== readVersion.current) return;
     if (readError) {
       if (!background) setStatus("error");
-      setError("Could not load My Event Schedule. Try again.");
+      setError("Could not load Schedule. Try again.");
       return;
     }
     owner.current = user.id;
@@ -184,7 +184,7 @@ export function useEventSchedule() {
   }, [refreshSchedule, supabase]);
 
   const currentUserId = useCallback(async () => {
-    if (!supabase) throw new Error("My Event Schedule is unavailable right now.");
+    if (!supabase) throw new Error("Schedule is unavailable right now.");
     const { data, error: authError } = await supabase.auth.getUser();
     if (authError || !data.user) {
       const next = window.location.pathname === "/discovery" || window.location.pathname === "/market-view"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupScheduleRows, overlappingScheduleEvents, scheduleDateLabel } from "../lib/schedulePresentation.ts";
+import { groupScheduleRows, nextScheduledEventDate, overlappingScheduleEvents, scheduleDateLabel } from "../lib/schedulePresentation.ts";
 import { eventIntelligenceRead } from "../lib/internalMarketIntelligence.ts";
 
 const event = (id, startDate, endDate = startDate) => ({ id, title: id, startDate, endDate });
@@ -12,6 +12,13 @@ test("schedule date labels include UTC weekdays and compact ranges", () => {
   assert.equal(scheduleDateLabel("2026-03-07", "2026-03-09"), "SAT–MON · MAR 07–09");
   assert.equal(scheduleDateLabel("2026-11-09", ""), "MON · NOV 09");
   assert.equal(scheduleDateLabel("2026-02-30", ""), "Date unavailable");
+});
+
+test("next scheduled event ignores past and invalid dates with stable ordering", () => {
+  assert.equal(nextScheduledEventDate([
+    event("past", "2026-12-09"), event("later", "2026-12-15"), event("next", "2026-12-10"), event("invalid", "2026-02-30"),
+  ], "2026-12-10"), "2026-12-10");
+  assert.equal(nextScheduledEventDate([event("past", "2026-12-09")], "2026-12-10"), null);
 });
 
 test("overlaps include same day and an inclusive end boundary", () => {

@@ -21,9 +21,10 @@ import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { useWorkspaceEventTitles } from "../../lib/useWorkspaceEventTitles";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
+import { excludeProcessedSelection, processSelectedSequentially } from "../../lib/selectionMembership";
 import { accountsEnabled } from "../../lib/accountsVisibility";
-
 import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
+
 export type WorkspaceEvent = {
   id: string;
   title: string;
@@ -3650,10 +3651,10 @@ useEffect(() => {
     appendMany("state", filters.state);
     appendMany("city", filters.cities);
     appendMany("industry", filters.sectorThemes);
-    appendMany("conferenceType", filters.conferenceType);
     appendMany("publicCompanySector", filters.publicCompanySectors);
-    appendMany("targetAudience", filters.targetAudience);
+    appendMany("conferenceType", filters.conferenceType);
     appendMany("issuerParticipation", filters.issuerParticipation);
+    appendMany("targetAudience", filters.targetAudience);
     appendMany("companyParticipants", filters.companyParticipants);
     appendMany("eventFeatures", filters.eventFeatures);
     appendMany("accessModel", filters.accessModel);
@@ -3711,28 +3712,30 @@ useEffect(() => {
     const selected = filteredEvents.filter((e) => selectedSet.has(e.id)).slice(0, 20);
     const mailto = buildSelectedEventsMailto(selected, buildEventLink);
     if (!mailto) return;
-    window.location.href = mailto;
-    setSelectedEvents([]);
+    try {
+      window.location.href = mailto;
+      setSelectedEvents((previous) => excludeProcessedSelection(previous, selected.map((event) => event.id)));
+    } catch {
+      // Keep the selection when the browser cannot launch the email draft.
+    }
   };
 
-  const clearWorkspaceView = () => {
+  const clearFilters = () => {
     setFilters(DEFAULT_FILTERS);
     setFilterMode("and");
     setFromDate("");
     setToDate("");
-    setSelectedEvents([]);
+    setSearchQuery("");
+    setMobileSearchTerm("");
+    setUrlEventIds([]);
     setScheduledOnly(false);
     setActiveQuickView("");
     setActiveSavedListId(null);
     if (typeof window !== "undefined") {
       const next = new URL(window.location.href);
-      if (next.searchParams.has("q")) {
-        next.searchParams.delete("q");
-        window.location.assign(`${next.pathname}${next.search}${next.hash}`);
-        return;
-      }
+      ["q", "dateRange", "filterMode", "fromDate", "toDate", "schedule", "view", "savedList", "eventId", "country", "region", "state", "city", "industry", "publicCompanySector", "conferenceType", "issuerParticipation", "targetAudience", "companyParticipants", "eventFeatures", "accessModel", "marketCap", "organizer", "investmentFocus", "marketFocus"].forEach((key) => next.searchParams.delete(key));
+      window.history.replaceState(window.history.state, "", `${next.pathname}${next.search}${next.hash}`);
     }
-    scrollToWorkspaceTop();
   };
 
   const handleSubmitConferenceUrl = () => {
@@ -4094,7 +4097,7 @@ useEffect(() => {
                   <select aria-label="Access Model" value="" onChange={(e) => { toggleFilterValue("accessModel", e.target.value); e.currentTarget.value = ""; }} style={controlStyle}><option value="">{filters.accessModel.length ? `${filters.accessModel.length} access models selected` : "All Access Models"}</option>{accessModelOptions.map((o, i) => <option key={`m-access-model-${o}-${i}`} value={o}>{filters.accessModel.includes(o) ? `✓ ${o}` : o}</option>)}</select>
                   <select aria-label="Organizers" value="" onChange={(e) => { toggleFilterValue("organizer", e.target.value); e.currentTarget.value = ""; }} style={controlStyle}><option value="">{filters.organizer.length ? `${filters.organizer.length} organizers selected` : "All Organizers"}</option>{organizers.map((o, i) => <option key={`m-org-${o}-${i}`} value={o}>{filters.organizer.includes(o) ? `✓ ${o}` : o}</option>)}</select>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", position: "sticky", bottom: 0, background: "linear-gradient(180deg, rgba(4,14,30,0), rgba(4,14,30,0.96) 26%)", paddingTop: "8px" }}>
-                    <button type="button" onClick={clearWorkspaceView} style={{ height: "36px", borderRadius: "9px", border: "1px solid rgba(147,197,253,0.26)", background: "rgba(8,22,48,0.7)", color: "#dbeafe", fontWeight: 700 }}>Reset</button>
+                    <button type="button" onClick={clearFilters} style={{ height: "36px", borderRadius: "9px", border: "1px solid rgba(147,197,253,0.26)", background: "rgba(8,22,48,0.7)", color: "#dbeafe", fontWeight: 700 }}>Reset</button>
                     <button type="button" onClick={() => setMobilePanel(null)} style={{ height: "36px", borderRadius: "9px", border: "1px solid rgba(59,130,246,0.45)", background: "rgba(37,99,235,0.3)", color: "#fff", fontWeight: 700 }}>Apply</button>
                   </div>
                 </div>
@@ -4176,7 +4179,7 @@ useEffect(() => {
           onToggleSection={(section) => setFilterGroupsOpen((previous) => ({ ...previous, [section]: !previous[section] }))}
           onDateRangeChange={(dateRange) => setFilters((previous) => ({ ...previous, dateRange }))}
           onToggleFilter={toggleFilterValue}
-          onClear={clearWorkspaceView}
+          onClear={clearFilters}
           filterMatchingControl={<FilterMatchingControl value={filterMode} onChange={updateFilterMode} minimal />}
           dateRangeExtra={
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "6px" }}>
@@ -5751,7 +5754,7 @@ useEffect(() => {
               <button
                 onClick={() => {
                   markToolbarAction("clear");
-                  clearWorkspaceView();
+                  clearFilters();
                 }}
                 aria-label="Clear workspace view"
                 onMouseEnter={() => setToolbarHelpText("Reset filters, selections, and quick views to default.")}
@@ -5970,7 +5973,7 @@ useEffect(() => {
                 })}
                 <button
                   type="button"
-                  onClick={clearWorkspaceView}
+                  onClick={clearFilters}
                   style={{
                     height: "34px",
                     padding: "0 14px",
@@ -8291,9 +8294,32 @@ useEffect(() => {
       </section>
 
       <ControlPanel
-        description="Export, save, sync, and manage selected conferences."
         syncDescription="Turn this conference view into a live calendar workflow."
         selectedCount={selectedEvents.length}
+        workspace={{
+          selectedIds: selectedEvents,
+          onClearSelection: () => setSelectedEvents([]),
+          onProcessed: (ids) => setSelectedEvents((previous) => excludeProcessedSelection(previous, ids)),
+          schedule: {
+            ids: scheduledEventIds, status: scheduleStatus, busy: scheduleBusy,
+            add: (ids) => addToSchedule(ids),
+            remove: (ids) => processSelectedSequentially(ids, removeFromSchedule),
+            view: () => window.location.assign("/my-view#my-schedule"),
+          },
+          lists: {
+            items: savedLists, status: listsStatus, busy: listsBusy, create: createList,
+            add: addEventsToList, remove: removeEventsFromList,
+            view: (id) => window.location.assign(`/my-view?list=${encodeURIComponent(id)}`),
+            rename: renameList,
+            delete: async (id) => { const result = await deleteList(id); if (result && activeSavedListId === id) setActiveSavedListId(null); return result; },
+          },
+          views: {
+            items: savedViews, status: viewsStatus, busy: viewsBusy,
+            create: () => { void saveCurrentView(); },
+            view: (view) => loadSavedView(view.id),
+            rename: renameSavedView, delete: removeSavedView,
+          },
+        }}
         calendarSyncHelp={
           <ContextHelpIcon
             title="Calendar Sync"
@@ -8307,15 +8333,14 @@ useEffect(() => {
         }
         quickActionsHelp={
           <ContextHelpIcon
-            title="Quick Actions"
-            ariaLabel="Help: Quick Actions"
+            title="Control Panel"
+            ariaLabel="Help: Control Panel"
+            compact
             items={[
-              { label: "Save Selected", description: "Save selected event cards into a new or existing list." },
-              { label: "Share Selected", description: "Open an email draft with links to the selected events." },
-              { label: "Save Market View", description: "Save the current filtered view to your account so you can return to it later." },
-              { label: "Add to Schedule", description: "Select event cards first, then add them to My Event Schedule." },
-              { label: "Clear", description: "Clear selected cards, filters, and quick views." },
-            ].filter((item) => accountsEnabled || item.label === "Share Selected" || item.label === "Clear")}
+              { label: "Selected events", description: "Manage selected conferences in Schedule or Lists below." },
+              { label: "Clear and Share", description: "Clear the current selection or share links to selected conferences." },
+              { label: "Saved Filter Sets", description: "Save and restore conference filtering criteria below." },
+            ]}
           />
         }
         quickActionsMessage={viewActionMessage || listActionMessage || scheduleActionMessage || undefined}
@@ -8327,23 +8352,19 @@ useEffect(() => {
         ]}
         quickActions={[
           {
-            label: "Clear",
+            label: "Clear Selection",
             kind: "clear" as const,
             accent: "#9fc3ff",
-            description: "Clear selected event cards, filters, and quick views.",
-            active: activeToolbarAction === "clear",
-            onClick: () => {
-              markToolbarAction("clear");
-              clearWorkspaceView();
-            },
-            onMouseEnter: () => setToolbarHelpText("Reset filters, selections, and quick views to default."),
-            onMouseLeave: () => setToolbarHelpText(""),
+            description: "Deselect selected conferences without changing filters.",
+            disabled: selectedEvents.length === 0,
+            onClick: () => setSelectedEvents([]),
           },
           {
             label: "Share Selected",
             kind: "share" as const,
             accent: "#8fd0ff",
             description: "Open an email draft with up to 20 selected event links.",
+            disabled: selectedEvents.length === 0,
             active: activeToolbarAction === "share",
             onClick: () => {
               markToolbarAction("share");

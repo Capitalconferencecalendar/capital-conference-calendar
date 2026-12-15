@@ -1,17 +1,8 @@
 import Link from "next/link";
 import AppShell from "../../components/AppShell";
-import CopyLinkMockup from "../calendar-setup/CopyLinkMockup";
+import OutlookFeedLink from "./OutlookFeedLink";
 
-const DEFAULT_FEED_URL = "https://capitalconferencedatabase.com/api/ics";
 const DISPLAY_FEED_URL = "https://capitalconferencedatabase.com/api/ics?country=United+States";
-
-function resolveFeedUrl(value: string | string[] | undefined) {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw) return DEFAULT_FEED_URL;
-  const trimmed = raw.trim();
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
-  return DEFAULT_FEED_URL;
-}
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -167,7 +158,7 @@ function HeroFlowVisual() {
   );
 }
 
-function LiveFeedLinkCard({ feedUrl }: { feedUrl: string }) {
+function LiveFeedLinkCard() {
   return (
     <PageCard glow>
       <div style={{ display: "grid", gap: "16px" }}>
@@ -189,17 +180,7 @@ function LiveFeedLinkCard({ feedUrl }: { feedUrl: string }) {
             overflow: "hidden",
           }}
         >
-          <CopyLinkMockup
-            feedUrl={feedUrl}
-            displayFeedUrl={DISPLAY_FEED_URL}
-            borderColor="rgba(59,130,246,0.34)"
-            buttonBorderColor="#2563eb"
-            buttonBgColor="#2563eb"
-            dark
-            title="Your CCC live feed link"
-            subtitle="Copy this ICS subscription link, then add it in Outlook."
-            copiedLabel="Live feed link copied."
-          />
+          <OutlookFeedLink fallbackUrl="" />
         </div>
         <div style={{ color: "#8fa8c3", fontSize: "12px", lineHeight: 1.45 }}>
           Keep this link private if your saved filter set is private or personalized.
@@ -678,12 +659,7 @@ function BottomCta() {
   );
 }
 
-export default async function OutlookCalendarHelpPage(props: {
-  searchParams?: Promise<{ feedUrl?: string | string[] }>;
-}) {
-  const searchParams = await props.searchParams;
-  const feedUrl = resolveFeedUrl(searchParams?.feedUrl);
-
+export default function OutlookCalendarHelpPage() {
   return (
     <AppShell active="feeds">
       <div
@@ -794,7 +770,7 @@ export default async function OutlookCalendarHelpPage(props: {
         >
           <div style={{ display: "grid", gap: "18px" }}>
             <div id="live-feed-link">
-              <LiveFeedLinkCard feedUrl={feedUrl} />
+              <LiveFeedLinkCard />
             </div>
 
             <StepCard

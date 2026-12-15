@@ -15,7 +15,7 @@ import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences"
 import { accountsEnabled } from "../../lib/accountsVisibility";
 import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 
-const quickActions = ["Clear", "Share Selected", "Save Market View", "Save Selected", "Add to Schedule"];
+const quickActions = ["Clear Selection", "Share Selected", "Save Filter Set", "Save Selected", "Add to Schedule"];
 
 type FilterOptions = {
   cities: string[];
@@ -429,7 +429,7 @@ function ClusterEmptyState({ filtered }: { filtered: boolean }) {
     <div className="v3-row" style={{ display: "grid", gap: 6 }}>
       <strong>No qualifying metro planning clusters detected in the current view.</strong>
       <span style={{ color: "#9fb4ca", fontSize: "11px", lineHeight: 1.4 }}>A qualifying cluster requires upcoming conferences in the same metro within an 8-day planning window, with either 3+ distinct events or 2+ events sharing industry, access, investor, or market-focus signals.</span>
-      {filtered ? <span style={{ color: "#8fbfff", fontSize: "11px", lineHeight: 1.4 }}>Try Full Market View or broaden filters to see more cluster signals.</span> : null}
+      {filtered ? <span style={{ color: "#8fbfff", fontSize: "11px", lineHeight: 1.4 }}>Try the full market or broaden filters to see more cluster signals.</span> : null}
     </div>
   );
 }
@@ -588,8 +588,8 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   const [selectedClusterIndex, setSelectedClusterIndex] = useState(0);
   const [hotWeekEvents, setHotWeekEvents] = useState<HotWeekEvent[]>([]);
   const [isLoadingHotWeekEvents, setIsLoadingHotWeekEvents] = useState(false);
-  const { eventIds: scheduledEventIds, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, clearSchedule } = useEventSchedule();
-  const { lists: savedLists, status: listsStatus, error: listsError, refreshLists } = useMyLists();
+  const { eventIds: scheduledEventIds, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, removeFromSchedule, clearSchedule } = useEventSchedule();
+  const { lists: savedLists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, createList, renameList, deleteList, addEventsToList, removeEventsFromList } = useMyLists();
   const { views: savedViews, status: viewsStatus, error: viewsError, busy: viewsBusy, refreshSavedViews, createSavedView, renameSavedView, deleteSavedView } = useSavedViews();
   const workspaceIdentity = useWorkspaceIdentity();
   const [loadedPreferenceIdentity, setLoadedPreferenceIdentity] = useState<string | null>(null);
@@ -670,7 +670,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
     setIsFiltering(true);
     getOrFetchEventPage<MarketViewPageData>(requestKey, async () => {
       const response = await fetch(`/api/events?${requestKey}`, { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to load Market View filters.");
+      if (!response.ok) throw new Error("Unable to load Market Intel filters.");
       return response.json() as Promise<MarketViewPageData>;
     })
       .then((next) => {
@@ -799,7 +799,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
           signal: insight?.topIssuerParticipation || "Active conference week",
           summary: insight?.actionLine || `${row.count} conference${row.count === 1 ? "" : "s"} are scheduled this week.`,
           detail: `${row.count} conference${row.count === 1 ? " is" : "s are"} scheduled during this week, with activity led by ${topCity}.`,
-          supportingContext: marketWindowReadByWeek.get(row.weekStart) || (insight?.topFocus ? `Top market focus: ${insight.topFocus}.` : "This view is based on the current Market View filters."),
+          supportingContext: marketWindowReadByWeek.get(row.weekStart) || (insight?.topFocus ? `Top market focus: ${insight.topFocus}.` : "This view is based on the current Market Intel filters."),
         };
       });
   }, [displayAnalytics, displayIntelligence.hotWeeks, internalIntelligence.marketWindowReads]);
@@ -1313,17 +1313,17 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
         <main className="v3-main">
           <section className="v3-panel v3-readout">
             <div className="v3-hero-copy">
-              <div className="v3-eyebrow">Market View Intelligence</div>
+              <div className="v3-eyebrow">Market Intel</div>
               <h1>Capital Markets Conference Intelligence</h1>
               <p className="v3-hero-primary">A forward-looking view of where issuer access, investor concentration, industry activity, and market attention are building across the conference landscape.</p>
-              <p className="v3-hero-body">Capital Conference Calendar transforms conference records into market-intelligence signals for investor relations, business development, bankers, and capital markets teams. Instead of only showing what events exist, Market View helps surface where attention is concentrating, where activity is clustering, and where the strongest market signals are emerging.</p>
+              <p className="v3-hero-body">Capital Conference Calendar transforms conference records into market-intelligence signals for investor relations, business development, bankers, and capital markets teams. Instead of only showing what events exist, Market Intel helps surface where attention is concentrating, where activity is clustering, and where the strongest market signals are emerging.</p>
             </div>
           </section>
 
-          <section className="v3-kpi-strip" aria-label="Market View KPI strip">
+          <section className="v3-kpi-strip" aria-label="Market Intel KPI strip">
             <div className="v3-kpi-reserve" aria-hidden="true" />
-            <div className="v3-view-toggle" aria-label="Market view scope">
-              <button type="button" className={viewScope === "full" ? "is-active" : ""} onClick={() => setViewScope("full")}>Full Market View</button>
+            <div className="v3-view-toggle" aria-label="Market Intel scope">
+              <button type="button" className={viewScope === "full" ? "is-active" : ""} onClick={() => setViewScope("full")}>Full Market</button>
               <button type="button" className={viewScope === "filtered" ? "is-active" : ""} onClick={() => setViewScope("filtered")}>Current Filter View</button>
             </div>
             <div className="v3-kpi-grid">
@@ -1339,7 +1339,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
                 </div>
               ))}
             </div>
-            {isFiltering ? <div style={{ color: "#8fb3df", fontSize: "11px", fontWeight: 800, gridColumn: "2 / -1" }}>Updating filtered Market View…</div> : null}
+            {isFiltering ? <div style={{ color: "#8fb3df", fontSize: "11px", fontWeight: 800, gridColumn: "2 / -1" }}>Updating filtered Market Intel…</div> : null}
           </section>
 
           <section className={`v3-signal-forecast ${isHotSignal ? "hot" : "cluster"}`}>
@@ -1467,7 +1467,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
 
                 <div>
                   <div className="v3-detail-label">{isHotSignal ? "Supporting Context" : "Comparable rationale"}</div>
-                  <p className="v3-detail-supporting">{isHotSignal ? activeHotWeek?.supportingContext || "This view is based on the current Market View filters." : activeCluster?.supportingContext || "Derived when tracked events share enough cluster signals."}</p>
+                  <p className="v3-detail-supporting">{isHotSignal ? activeHotWeek?.supportingContext || "This view is based on the current Market Intel filters." : activeCluster?.supportingContext || "Derived when tracked events share enough cluster signals."}</p>
                 </div>
 
                 {!isHotSignal ? <p style={{ color: "#8fa8c3", fontSize: "10px", lineHeight: 1.4 }}>Cluster priority reflects event density, shared signals, access relevance, investor relevance, and timing proximity. It is a planning-priority signal, not a quality ranking.</p> : null}
@@ -1581,8 +1581,8 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
           </section>
 
           <section className="v3-panel v3-watch">
-            <div style={{ display: "grid", gap: 8 }}><div className="v3-eyebrow">Local Market View</div><h2>Region / Metro Signals</h2><p>Uses selected region, state, or metro filters from approved event records.</p></div>
-            <div className="v3-analytics" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>{localSelection ? (localRows.length ? localRows.map((row: any) => <div className="v3-data-card" key={`${row.city}-${row.state}`}><h3>{[row.city, row.state].filter(Boolean).join(", ")}</h3><div className="v3-muted-row">{row.totalEvents} approved events</div><div className="v3-muted-row">{row.issuerAccessEvents} issuer-access signals</div><div className="v3-muted-row">{row.nextEvent?.title || "No upcoming event title available"}</div></div>) : <div className="v3-data-card" style={{ gridColumn: "1 / -1" }}>No approved events match the selected local market view.</div>) : <div className="v3-data-card" style={{ gridColumn: "1 / -1" }}>Select a region, state, or metro to view local conference signals.</div>}</div>
+            <div style={{ display: "grid", gap: 8 }}><div className="v3-eyebrow">Local Market Intel</div><h2>Region / Metro Signals</h2><p>Uses selected region, state, or metro filters from approved event records.</p></div>
+            <div className="v3-analytics" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>{localSelection ? (localRows.length ? localRows.map((row: any) => <div className="v3-data-card" key={`${row.city}-${row.state}`}><h3>{[row.city, row.state].filter(Boolean).join(", ")}</h3><div className="v3-muted-row">{row.totalEvents} approved events</div><div className="v3-muted-row">{row.issuerAccessEvents} issuer-access signals</div><div className="v3-muted-row">{row.nextEvent?.title || "No upcoming event title available"}</div></div>) : <div className="v3-data-card" style={{ gridColumn: "1 / -1" }}>No approved events match the selected local filtered view.</div>) : <div className="v3-data-card" style={{ gridColumn: "1 / -1" }}>Select a region, state, or metro to view local conference signals.</div>}</div>
           </section>
 
           </>}
@@ -1613,7 +1613,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
           </section>
 
           <section className="v3-section">
-            <div className="v3-section-head"><div className="v3-eyebrow">Roadmap</div><h2>Intelligence Layer Coming Soon</h2><p>We are expanding the classification layer behind Market View to support deeper comparisons, industry movement, access signals, and conference relevance scoring.</p></div>
+            <div className="v3-section-head"><div className="v3-eyebrow">Roadmap</div><h2>Intelligence Layer Coming Soon</h2><p>We are expanding the classification layer behind Market Intel to support deeper comparisons, industry movement, access signals, and conference relevance scoring.</p></div>
             <div className="v3-roadmap-grid">
               {roadmapCards.map(([title, description, status]) => <div className="v3-roadmap-card" key={title}><span className="v3-status">{status}</span><h3>{title}</h3><p>{description}</p></div>)}
             </div>
@@ -1621,7 +1621,6 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
         </main>
 
         <ControlPanel
-          description="Export, save, sync, and manage selected conferences."
           syncDescription="Keep this view synced to your calendar. Changes update on your calendar provider's refresh schedule."
           calendarPlatforms={[
             { label: "Google", brand: "google", onClick: () => openMarketCalendar("google") },
@@ -1629,6 +1628,27 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
             { label: "Outlook", brand: "outlook", onClick: () => openMarketCalendar("outlook") },
           ]}
           selectedCount={0}
+          workspace={{
+            selectedIds: [], onClearSelection: () => {},
+            schedule: {
+              ids: scheduledEventIds, status: scheduleStatus, busy: scheduleBusy,
+              add: (ids) => addToSchedule(ids),
+              remove: async (ids) => { for (const id of ids) if (!await removeFromSchedule(id)) return false; return true; },
+              view: () => window.location.assign("/my-view#my-schedule"),
+            },
+            lists: {
+              items: savedLists, status: listsStatus, busy: listsBusy, create: createList,
+              add: addEventsToList, remove: removeEventsFromList,
+              view: (id) => window.location.assign(`/my-view?list=${encodeURIComponent(id)}`),
+              rename: renameList, delete: deleteList,
+            },
+            views: {
+              items: savedViews, status: viewsStatus, busy: viewsBusy,
+              create: () => { void saveCurrentView(); },
+              view: (view) => loadSavedView(view.id),
+              rename: renameSavedView, delete: deleteSavedView,
+            },
+          }}
           calendarSyncHelp={
             <ContextHelpIcon
               title="Calendar Sync"
@@ -1642,16 +1662,13 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
           }
           quickActionsHelp={
             <ContextHelpIcon
-              title="Quick Actions"
-              ariaLabel="Help: Quick Actions"
+              title="Control Panel"
+              ariaLabel="Help: Control Panel"
+              compact
               items={[
-              ...(accountsEnabled ? [{ label: "Save Selected", description: "Save selected event cards into a new or existing list." }] : []),
-              { label: "Share Selected", description: "Open an email draft with links to the selected events." },
-              ...(accountsEnabled ? [
-                { label: "Save Market View", description: "Save the current filtered view to your account so you can return to it later." },
-                { label: "Add to Schedule", description: "Select event cards first, then add them to My Event Schedule." },
-              ] : []),
-              { label: "Clear", description: "Clear selected cards, filters, and quick views." },
+              { label: "Selected events", description: "Manage selected conferences in Schedule or Lists below." },
+              { label: "Clear and Share", description: "Clear the current selection or share links to selected conferences." },
+              { label: "Saved Filter Sets", description: "Save and restore conference filtering criteria below." },
             ]}
           />
         }
@@ -1660,12 +1677,13 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
             label: action,
             kind: ["clear", "share", "saveView", "saveSelected", "schedule"][index] as "clear" | "share" | "saveView" | "saveSelected" | "schedule",
             accent: ["#9fc3ff", "#8fd0ff", "#7ad6c8", "#ffbf66", "#6ee7d4"][index],
+            disabled: action === "Clear Selection" || action === "Share Selected",
             description: action === "Add to Schedule" ? "Select one or more event cards to add them to your schedule." : undefined,
-            onClick: action === "Add to Schedule" ? () => setScheduleActionMessage("Select one or more event cards to add them to your schedule.") : action === "Save Market View" ? () => { void saveCurrentView(); } : undefined,
+            onClick: action === "Add to Schedule" ? () => setScheduleActionMessage("Select one or more event cards to add them to your schedule.") : action === "Save Filter Set" ? () => { void saveCurrentView(); } : undefined,
           })).filter((action) => accountsEnabled || action.kind === "clear" || action.kind === "share")}
           savedSections={accountsEnabled ? [
             {
-              title: "My Event Schedule",
+              title: "Schedule",
               icon: "lists",
               count: scheduledEventIds.length,
               countLabel: scheduleStatus === "loading" ? "Loading..." : scheduleStatus === "error" ? "Unavailable" : `${scheduledEventIds.length} events`,
@@ -1686,35 +1704,35 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
                       </div>
                     </>
                   ) : (
-                    <div style={{ color: "#9fb6d4", fontSize: "12.5px", lineHeight: 1.4 }}>{scheduleStatus === "anonymous" ? "Sign in to build My Event Schedule." : "Add events from Discovery to build your schedule."}</div>
+                    <div style={{ color: "#9fb6d4", fontSize: "12.5px", lineHeight: 1.4 }}>{scheduleStatus === "anonymous" ? "Sign in to build Schedule." : "Add events from Discovery to build your schedule."}</div>
                   )}
                 </div>
               ),
             },
             {
-              title: "My Lists", icon: "lists", count: savedLists.length,
+              title: "Lists", icon: "lists", count: savedLists.length,
               countLabel: listsStatus === "loading" ? "Loading..." : listsStatus === "error" ? "Unavailable" : `${savedLists.length} saved`,
               isOpen: savedListsOpen, onToggle: () => setSavedListsOpen((value) => !value),
               children: <div style={{ padding: "0 14px 14px", color: "#9fb6d4", fontSize: "12.5px" }}>
                 {listsStatus === "error" ? <>{listsError} <button type="button" onClick={() => void refreshLists()}>Retry</button></> :
                   listsStatus === "loading" ? "Loading your lists..." :
-                  listsStatus === "anonymous" ? "Sign in to view My Lists." :
+                  listsStatus === "anonymous" ? "Sign in to view Lists." :
                   savedLists.length ? savedLists.map((list) => <div key={list.id} style={{ padding: "6px 0" }}>{list.name} · {list.eventIds.length} events</div>) : "No saved lists yet."}
               </div>,
             },
             {
-              title: "Saved Views", icon: "views", count: savedViews.length,
-              countLabel: viewsStatus === "loading" ? "Loading..." : viewsStatus === "error" ? "Unavailable" : `${savedViews.length} saved`,
+              title: "Saved Filter Sets", icon: "views", count: savedViews.length,
+              countLabel: viewsStatus === "loading" ? "Loading..." : viewsStatus === "error" ? "Unavailable" : `${savedViews.length} ${savedViews.length === 1 ? "set" : "sets"}`,
               isOpen: savedViewsOpen, onToggle: () => setSavedViewsOpen((value) => !value),
               children: <div style={{ display: "grid", gap: "8px", padding: "0 14px 14px", color: "#9fb6d4", fontSize: "12.5px" }}>
-                {viewsStatus === "loading" ? "Loading saved views..." : viewsStatus === "error" ? <>{viewsError} <button type="button" onClick={() => void refreshSavedViews()}>Retry</button></> : viewsStatus === "anonymous" ? "Sign in to save and load views." : savedViews.length ? savedViews.map((view) => <div key={view.id} style={{ border: "1px solid rgba(147,197,253,0.18)", borderRadius: "8px", padding: "8px" }}>
+                {viewsStatus === "loading" ? "Loading saved filter sets..." : viewsStatus === "error" ? <>{viewsError} <button type="button" onClick={() => void refreshSavedViews()}>Retry</button></> : viewsStatus === "anonymous" ? "Sign in to save and load filter sets." : savedViews.length ? savedViews.map((view) => <div key={view.id} style={{ border: "1px solid rgba(147,197,253,0.18)", borderRadius: "8px", padding: "8px" }}>
                   <div style={{ color: "#dbeafe", fontWeight: 700, marginBottom: "6px" }}>{view.name}</div>
                   <div style={{ display: "flex", gap: "6px" }}>
-                    <button type="button" onClick={() => loadSavedView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load</button>
-                    <button type="button" disabled={viewsBusy} onClick={() => void renameCurrentView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Rename</button>
-                    <button type="button" disabled={viewsBusy} onClick={() => void removeCurrentView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Delete</button>
+                    <button type="button" onClick={() => loadSavedView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Load Filter Set</button>
+                    <button type="button" disabled={viewsBusy} onClick={() => void renameCurrentView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(147,197,253,0.28)", background: "rgba(147,197,253,0.08)", color: "#dbeafe", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Rename Filter Set</button>
+                    <button type="button" disabled={viewsBusy} onClick={() => void removeCurrentView(view.id)} style={{ height: "26px", borderRadius: "7px", border: "1px solid rgba(190,102,122,0.36)", background: "rgba(118,46,63,0.18)", color: "#f2b7c4", fontSize: "10.5px", cursor: "pointer", padding: "0 10px" }}>Delete Filter Set</button>
                   </div>
-                </div>) : "No saved views yet."}
+                </div>) : "No saved filter sets yet."}
               </div>,
             },
           ] : []}

@@ -28,6 +28,12 @@ export function scheduleDateLabel(startDate: string, endDate: string) {
   return `${weekdayRange} · ${startLabel}–${endLabel}`;
 }
 
+export function nextScheduledEventDate(events: DatedScheduleEvent[], today: string) {
+  return events
+    .filter((event) => validDate(event.startDate) && event.startDate >= today)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))[0]?.startDate ?? null;
+}
+
 export function overlappingScheduleEvents<T extends DatedScheduleEvent>(event: T, scheduled: T[]): T[] {
   const current = dateRange(event);
   if (!current) return [];

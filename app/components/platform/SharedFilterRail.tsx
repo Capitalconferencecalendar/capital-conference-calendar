@@ -60,6 +60,7 @@ type Props = {
   onDateRangeChange: (value: PlatformFiltersState["dateRange"]) => void;
   onToggleFilter: (key: PlatformFilterKey, value: string) => void;
   onClear: () => void;
+  clearDisabled?: boolean;
   quickFeeds: SharedQuickFeed[];
   dateRangeExtra?: ReactNode;
   filterMatchingControl?: ReactNode;
@@ -159,6 +160,7 @@ export default function SharedFilterRail({
   onDateRangeChange,
   onToggleFilter,
   onClear,
+  clearDisabled = false,
   quickFeeds,
   dateRangeExtra,
   filterMatchingControl,
@@ -176,9 +178,9 @@ export default function SharedFilterRail({
   return (
     <div style={{ width: "100%", maxWidth: "100%", overflow: "visible", padding: "10px 0" }}>
       <div style={{ marginBottom: "10px" }}>
-        <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>{inactive ? "My View" : "Refine Your Market View"}</div>
-        <div style={{ color: "#93aeca", fontSize: "12px", lineHeight: 1.35, marginBottom: "8px" }}>{inactive ? "Your scheduled conferences, lists, and saved views." : "Filter conferences by date, location, event type, investment focus, audience, and access."}</div>
-        <button type="button" onClick={onClear} disabled={inactive} style={{ height: "36px", width: "100%", borderRadius: "10px", border: "1px solid rgba(120,160,220,0.2)", background: "rgba(8,26,46,0.42)", color: "#c9dff7", cursor: inactive ? "not-allowed" : "pointer", opacity: inactive ? 0.5 : 1, fontSize: "12px", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+        <div style={{ fontWeight: 900, color: "#dbeafe", fontSize: "20px", lineHeight: 1.05, marginBottom: "6px", textAlign: "center" }}>{inactive ? "Workspace" : "Refine Your Filters"}</div>
+        <div style={{ color: "#93aeca", fontSize: "12px", lineHeight: 1.35, marginBottom: "8px" }}>{inactive ? "Your scheduled conferences, lists, and saved filter sets." : "Filter conferences by date, location, event type, investment focus, audience, and access."}</div>
+        <button type="button" onClick={onClear} disabled={inactive || clearDisabled} style={{ height: "36px", width: "100%", borderRadius: "10px", border: "1px solid rgba(120,160,220,0.2)", background: "rgba(8,26,46,0.42)", color: "#c9dff7", cursor: inactive || clearDisabled ? "not-allowed" : "pointer", opacity: inactive || clearDisabled ? 0.5 : 1, fontSize: "12px", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
           <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#9ec2e8" }}><ClearIcon /></span>
           Clear Filters
         </button>
