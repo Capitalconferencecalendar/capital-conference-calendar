@@ -427,6 +427,8 @@ async function fetchApprovedEvents(): Promise<InternalDiscoveryEvent[]> {
   const baseId = process.env.AIRTABLE_BASE_ID;
   const token = process.env.AIRTABLE_TOKEN;
   if (!baseId || !token) throw new Error("Missing Airtable environment variables.");
+  if (!/^app[A-Za-z0-9]{14}$/.test(baseId)) throw new Error("AIRTABLE_BASE_ID has an invalid format.");
+  if (!/^pat[A-Za-z0-9.]+$/.test(token)) throw new Error("AIRTABLE_TOKEN has an invalid format.");
 
   // Airtable cursors can be invalidated while a table is being updated. Restart
   // the read-only collection once instead of letting that transient 422 take the
@@ -452,8 +454,9 @@ async function fetchApprovedEvents(): Promise<InternalDiscoveryEvent[]> {
               next: { revalidate: 60 },
             });
             if (response.ok) break;
-            const body = (await response.json().catch(() => null)) as { error?: { type?: unknown } } | null;
-            const type = body?.error?.type;
+            const body = (await response.json().catch(() => null)) as { error?: string | { type?: unknown } } | null;
+            const error = body?.error;
+            const type = typeof error === "string" ? error : error?.type;
             const errorType = typeof type === "string" && /^[A-Z_]+$/.test(type) ? type : "UNCLASSIFIED";
             pageError = new Error(`Airtable fetch failed: ${response.status} ${response.statusText} (${errorType})`);
           } catch (error) {
