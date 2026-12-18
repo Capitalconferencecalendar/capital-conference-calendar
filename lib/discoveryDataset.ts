@@ -452,7 +452,10 @@ async function fetchApprovedEvents(): Promise<InternalDiscoveryEvent[]> {
               next: { revalidate: 60 },
             });
             if (response.ok) break;
-            pageError = new Error(`Airtable fetch failed: ${response.status} ${response.statusText}`);
+            const body = (await response.json().catch(() => null)) as { error?: { type?: unknown } } | null;
+            const type = body?.error?.type;
+            const errorType = typeof type === "string" && /^[A-Z_]+$/.test(type) ? type : "UNCLASSIFIED";
+            pageError = new Error(`Airtable fetch failed: ${response.status} ${response.statusText} (${errorType})`);
           } catch (error) {
             pageError = error;
           }
