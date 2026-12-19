@@ -49,11 +49,7 @@ export async function recordCalendarDelivery(
       p_event_count: eventCount,
       p_duration_ms: durationMs,
     });
-    if (error) console.error("Calendar delivery telemetry failed", {
-      code: error.code,
-      feedType,
-      credentialType: process.env.SUPABASE_SECRET_KEY?.startsWith("sb_secret_") ? "secret" : "other",
-    });
+    if (error) console.error("Calendar delivery telemetry failed", { code: error.code, feedType });
   } catch {
     console.error("Calendar delivery telemetry failed", { feedType });
   }
