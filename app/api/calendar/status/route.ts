@@ -12,7 +12,7 @@ export async function GET() {
   const [subscription, views, feeds, activity] = await Promise.all([
     client.from("user_calendar_subscriptions").select("id,created_at,rotated_at,revoked_at").eq("user_id", userId).maybeSingle(),
     client.from("saved_views").select("id").eq("user_id", userId),
-    client.from("calendar_feeds").select("id,saved_view_id,created_at,rotated_at,revoked_at")
+    client.from("calendar_feeds").select("id,feed_type,saved_view_id,list_id,source_list_id,created_at,rotated_at,revoked_at")
       .eq("user_id", userId),
     client.from("calendar_feed_activity").select("feed_type,feed_id,first_success_at,last_success_at,success_count,failure_count,last_outcome")
       .eq("user_id", userId),
@@ -44,7 +44,7 @@ export async function GET() {
   const savedIds = new Set((views.data || []).map((view) => view.id));
   const setStates = new Map<string, string>();
   const stateRank: Record<string, number> = { awaiting_first_retrieval: 0, no_recent_activity: 1, recent_activity: 2 };
-  const filteredFeeds = (feeds.data || []).map((feed) => {
+  const filteredFeeds = (feeds.data || []).filter((feed) => feed.feed_type === "filtered").map((feed) => {
     const metrics = byKey.get(`filtered:${feed.id}`);
     const state = feed.revoked_at ? "revoked" : classify(metrics?.last_success_at || null, feed.rotated_at);
     if (feed.saved_view_id && savedIds.has(feed.saved_view_id) && !feed.revoked_at) {
@@ -53,6 +53,18 @@ export async function GET() {
     }
     return {
       id: feed.id, savedViewId: feed.saved_view_id, state, createdAt: feed.created_at,
+      firstSuccessfulRetrieval: metrics?.first_success_at || null,
+      lastSuccessfulRetrieval: metrics?.last_success_at || null,
+      successfulRetrievals: metrics?.success_count || 0,
+      failedRetrievals: metrics?.failure_count || 0,
+    };
+  });
+  const listFeeds = (feeds.data || []).filter((feed) => feed.feed_type === "list").map((feed) => {
+    const metrics = byKey.get(`list:${feed.id}`);
+    return {
+      id: feed.id, listId: feed.list_id, sourceListId: feed.source_list_id,
+      state: feed.revoked_at ? "revoked" : classify(metrics?.last_success_at || null, feed.rotated_at),
+      createdAt: feed.created_at,
       firstSuccessfulRetrieval: metrics?.first_success_at || null,
       lastSuccessfulRetrieval: metrics?.last_success_at || null,
       successfulRetrievals: metrics?.success_count || 0,
@@ -71,5 +83,6 @@ export async function GET() {
       withNoRecentActivity: states.filter((state) => state === "no_recent_activity").length,
     },
     filteredFeeds,
+    listFeeds,
   }, { headers: calendarResponseHeaders });
 }

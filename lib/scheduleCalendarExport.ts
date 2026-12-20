@@ -31,10 +31,10 @@ function foldLine(line: string) {
   return [...parts, current].join("\r\n");
 }
 
-export function buildScheduleCalendarExport(events: CalendarEvent[], name: string, now = new Date()) {
+export function buildScheduleCalendarExport(events: CalendarEvent[], name: string, now = new Date(), kind: "My Schedule" | "List" = "My Schedule") {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const lines = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Capital Conference Database//My Schedule//EN",
+    "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//Capital Conference Database//${kind}//EN`,
     "CALSCALE:GREGORIAN", "METHOD:PUBLISH", foldLine(`X-WR-CALNAME:${escapeText(name)}`),
   ];
   const seen = new Set<string>();

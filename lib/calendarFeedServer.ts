@@ -21,6 +21,10 @@ export function calendarConfigKey(userId: string, savedViewId: string | null, qu
   return createHash("sha256").update(JSON.stringify([userId, savedViewId, queryString])).digest("hex");
 }
 
+export function listCalendarConfigKey(userId: string, listId: string): string {
+  return createHash("sha256").update(JSON.stringify([userId, "list", listId])).digest("hex");
+}
+
 export function calendarServiceClient() {
   const config = getSupabaseConfig();
   const key = process.env.SUPABASE_SECRET_KEY;
@@ -31,7 +35,7 @@ export function calendarServiceClient() {
 }
 
 export async function recordCalendarDelivery(
-  feedType: "filtered" | "schedule",
+  feedType: "filtered" | "schedule" | "list",
   feedId: string,
   success: boolean,
   outcome: string,

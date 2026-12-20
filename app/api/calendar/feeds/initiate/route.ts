@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     if (subscription.error || !subscription.data) return Response.json({ error: "Schedule link unavailable." }, { status: 404, headers: calendarResponseHeaders });
     feedId = subscription.data.id;
   }
-  if ((feedType !== "schedule" && feedType !== "filtered") ||
+  if ((feedType !== "schedule" && feedType !== "filtered" && feedType !== "list") ||
     (provider !== "google" && provider !== "apple" && provider !== "outlook") ||
     typeof feedId !== "string" || !/^[0-9a-f-]{36}$/i.test(feedId)) {
     return Response.json({ error: "Invalid request." }, { status: 400, headers: calendarResponseHeaders });

@@ -178,9 +178,22 @@ export function useMyLists() {
     if (!userId || !supabase) return false;
     setBusy(true);
     try {
-      const { data, error: writeError } = await supabase.from("lists")
-        .delete().eq("id", listId).eq("user_id", userId).select("id").maybeSingle();
-      if (writeError || !data) throw new Error("Could not delete the list. Try again.");
+      const first = await supabase.rpc("delete_list_with_calendar_feeds", {
+        p_list_id: listId, p_revoke_active: false,
+      });
+      let deleted = first.data === true;
+      if (first.error?.code === "P0001") {
+        const confirmed = window.confirm("This list has an active calendar subscription. Deleting it will revoke the feed, so existing subscriptions will stop updating. Continue?");
+        if (!confirmed) return false;
+        const confirmedDelete = await supabase.rpc("delete_list_with_calendar_feeds", {
+          p_list_id: listId, p_revoke_active: true,
+        });
+        if (confirmedDelete.error) throw new Error("Could not delete the list and revoke its calendar feed. Try again.");
+        deleted = confirmedDelete.data === true;
+      } else if (first.error) {
+        throw new Error("Could not delete the list. Try again.");
+      }
+      if (!deleted) throw new Error("This list is unavailable.");
       if (!await refreshLists()) throw new Error("List deleted, but could not refresh Lists. Try again.");
       return true;
     } finally {

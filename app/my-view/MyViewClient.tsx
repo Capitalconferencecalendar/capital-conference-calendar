@@ -23,7 +23,7 @@ import { excludeProcessedSelection } from "../../lib/selectionMembership";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
 import { overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
 import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/scheduleIntelligencePresentation";
-import { CALENDAR_STATUS_CHANGED_EVENT, openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
+import { CALENDAR_STATUS_CHANGED_EVENT, notifyCalendarStatusChanged, openCalendarSubscription, openListCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 import styles from "./MyViewClient.module.css";
 
 type EventPage = { events: DiscoveryEvent[]; nextCursor: string | null };
@@ -239,8 +239,55 @@ type CalendarStatusResponse = {
   schedule: { state: string; lastSuccessfulRetrieval?: string | null };
   savedFilterSets: { withConfiguredFeeds: number; awaitingFirstRetrieval: number; withRecentActivity: number; withNoRecentActivity: number };
   filteredFeeds: Array<{ savedViewId: string | null; state: string; lastSuccessfulRetrieval: string | null }>;
+  listFeeds: Array<{ id: string; listId: string | null; state: string; lastSuccessfulRetrieval: string | null }>;
 };
 type CalendarStatusState = { phase: "loading" | "ready" | "error"; data?: CalendarStatusResponse };
+
+function ListCalendarSync({ listId, listName, status }: { listId: string; listName: string; status: CalendarStatusState }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const feed = status.data?.listFeeds?.find((item) => item.listId === listId && item.state !== "revoked");
+  const label = !feed ? "Sync off" : feed.state === "recent_activity" ? "Recent activity" :
+    feed.state === "awaiting_first_retrieval" ? "Awaiting retrieval" : "No recent activity";
+  const start = async (provider: "google" | "apple" | "outlook") => {
+    setBusy(true);
+    setError("");
+    try {
+      await openListCalendarSubscription(provider, listId);
+      setOpen(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "List calendar could not be opened.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disable = async () => {
+    if (!feed || !window.confirm(`Disable Calendar Sync for ${listName}? Existing subscriptions will stop updating; the list and its events will remain.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/calendar/feeds/${feed.id}`, { method: "DELETE", cache: "no-store" });
+      if (!response.ok) throw new Error("List calendar could not be disabled.");
+      notifyCalendarStatusChanged();
+      setOpen(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "List calendar could not be disabled.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className={styles.listCalendarSync}>
+    <button type="button" className={styles.listCalendarTrigger} aria-label={`${listName} Calendar Sync: ${status.phase === "ready" ? label : "Status unavailable"}`} aria-expanded={open} onClick={() => { setOpen((value) => !value); setError(""); }}><SnapshotIcon kind="schedule" />{status.phase === "ready" ? label : "Calendar Sync"}</button>
+    {open ? <div className={styles.listCalendarMenu} role="group" aria-label={`${listName} Calendar Sync`}>
+      <strong>Calendar Sync</strong>
+      <span>{feed ? "Choose a provider to subscribe with the existing link." : "Subscribe this list independently of Schedule and other lists."}</span>
+      <div className={styles.listCalendarProviders}>{(["google", "apple", "outlook"] as const).map((provider) => <button key={provider} type="button" disabled={busy} onClick={() => void start(provider)}>{provider[0].toUpperCase() + provider.slice(1)}</button>)}</div>
+      {feed ? <button className={styles.listCalendarDisable} type="button" disabled={busy} onClick={() => void disable()}>Disable sync</button> : null}
+      {error ? <span className={styles.listCalendarError} role="alert">{error}</span> : null}
+    </div> : null}
+  </div>;
+}
 
 function CalendarActivityIndicator({ kind, status }: { kind: "schedule" | "views"; status: CalendarStatusState }) {
   const [open, setOpen] = useState(false);
@@ -515,7 +562,7 @@ export default function MyViewClient() {
     setRailActionMessage("");
     try {
       for (const id of ids) {
-        if (!await deleteList(id)) throw new Error("Could not delete every selected list. Check the remaining selection and retry.");
+        if (!await deleteList(id)) return;
       }
       setSelectedManagementListIds(new Set());
       setRailActionMessage(`${ids.length} list${ids.length === 1 ? "" : "s"} deleted.`);
@@ -1021,6 +1068,7 @@ export default function MyViewClient() {
                   <div className={styles.listHeaderMeta}>{list.eventIds.length} {list.eventIds.length === 1 ? "event" : "events"} · {list.createdAt ? `Created ${savedDate(list.createdAt)}` : "Saved conference list"}</div>
                 </div>
                 <div className={styles.listHeaderControls}>
+                  <ListCalendarSync listId={list.id} listName={list.name} status={calendarStatus} />
                   <div className={styles.displayMode} role="group" aria-label={`${list.name} display`}>
                     <button type="button" aria-pressed={listDisplay === "compact"} onClick={() => setListDisplays((previous) => ({ ...previous, [list.id]: "compact" }))}><ToolbarIcon kind="table" />Compact</button>
                     <button type="button" aria-pressed={listDisplay === "detailed"} onClick={() => setListDisplays((previous) => ({ ...previous, [list.id]: "detailed" }))}><ToolbarIcon kind="list" />Detailed</button>
