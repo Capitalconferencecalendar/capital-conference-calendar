@@ -12,12 +12,12 @@ export function useWebsiteActivitySignals({ ready, search, filterSignature, cate
     if (!ready) { previous.current = null; return; }
     const current = { search, filterSignature };
     const prior = previous.current;
-    previous.current = current;
-    if (!prior) return;
+    if (!prior) { previous.current = current; return; }
     const searchChanged = prior.search !== search && Boolean(search.trim());
     const filterChanged = prior.filterSignature !== filterSignature;
     if (!searchChanged && !filterChanged) return;
     const timer = window.setTimeout(() => {
+      previous.current = current;
       if (searchChanged) trackWebsiteActivity("search_used");
       if (filterChanged) trackWebsiteActivity("filter_used", { category });
     }, 900);

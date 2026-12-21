@@ -154,16 +154,17 @@ export function useSavedViews() {
     if (!userId || !supabase) return false;
     const trimmed = name.trim();
     if (!trimmed || trimmed.length > 120) throw new Error("Enter a view name of 1 to 120 characters.");
+    const unchanged = views.find((view) => view.id === viewId)?.name === trimmed;
     setBusy(true);
     try {
       const { data, error: writeError } = await supabase.from("saved_views").update({ name: trimmed })
         .eq("id", viewId).eq("user_id", userId).select("id").maybeSingle();
       if (writeError || !data) throw new Error("Could not rename this view. Try again.");
-      trackWebsiteActivity("filter_set_update", { savedViewId: viewId });
+      if (!unchanged) trackWebsiteActivity("filter_set_update", { savedViewId: viewId });
       if (!await refreshSavedViews()) throw new Error("Filter set renamed, but could not refresh Saved Filter Sets. Try again.");
       return true;
     } finally { setBusy(false); }
-  }, [currentUserId, refreshSavedViews, supabase]);
+  }, [currentUserId, refreshSavedViews, supabase, views]);
 
   const deleteSavedView = useCallback(async (viewId: string) => {
     const userId = await currentUserId();

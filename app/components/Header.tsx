@@ -7,6 +7,7 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { getSupabaseConfig } from "../../lib/supabase/config";
 import { accountsEnabled } from "../../lib/accountsVisibility";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "../../lib/supabase/workspaceRefresh";
+import { trackWebsiteActivity } from "../../lib/websiteActivityClient";
 
 type HeaderProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -335,6 +336,7 @@ export default function Header({
             const params = new URLSearchParams();
             const value = query.trim();
             if (value) params.set("q", value);
+            if (value) trackWebsiteActivity("search_used");
             const queryString = params.toString();
             window.location.assign(queryString ? `/discovery?${queryString}` : "/discovery");
           }}
