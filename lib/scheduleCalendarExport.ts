@@ -1,4 +1,5 @@
 import type { DiscoveryEvent } from "./discoveryDataset";
+import type { CalendarEventLinks } from "./calendarLinkTracking.ts";
 
 type CalendarEvent = Pick<DiscoveryEvent, "id" | "title" | "startDate" | "endDate" | "venue" | "city" | "state" | "country" | "organizer" | "conferenceType" | "eventFeatures" | "website" | "sourcePage" | "cccInsight">;
 
@@ -31,7 +32,7 @@ function foldLine(line: string) {
   return [...parts, current].join("\r\n");
 }
 
-export function buildScheduleCalendarExport(events: CalendarEvent[], name: string, now = new Date(), kind: "My Schedule" | "List" = "My Schedule") {
+export function buildScheduleCalendarExport(events: CalendarEvent[], name: string, now = new Date(), kind: "My Schedule" | "List" = "My Schedule", links?: CalendarEventLinks) {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//Capital Conference Database//${kind}//EN`,
@@ -47,13 +48,15 @@ export function buildScheduleCalendarExport(events: CalendarEvent[], name: strin
     const end = dateOnly(event.endDate || event.startDate);
     if (!start || !end || end < start) continue;
     end.setUTCDate(end.getUTCDate() + 1);
-    const eventLink = [event.website, event.sourcePage].find((value) => /^https?:\/\//i.test(value || "")) || "";
+    const tracked = links?.get(event.id);
+    const eventLink = tracked?.official || [event.website, event.sourcePage].find((value) => /^https?:\/\//i.test(value || "")) || "";
     const description = [
       event.organizer && `Organizer: ${event.organizer}`,
       event.conferenceType && `Conference Type: ${event.conferenceType}`,
       event.eventFeatures && `Event Features: ${event.eventFeatures}`,
       event.cccInsight && `CCC Insight: ${event.cccInsight}`,
       eventLink && `Event Link: ${eventLink}`,
+      tracked?.ccc && `View on CCC: ${tracked.ccc}`,
     ].filter(Boolean).join("\n");
     const location = [event.venue, event.city, event.state, event.country].filter(Boolean).join(", ");
     lines.push(

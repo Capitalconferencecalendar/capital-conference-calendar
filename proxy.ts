@@ -10,7 +10,8 @@ function isCalendarRetrieval(path: string, method: string) {
   return (method === "GET" || method === "HEAD")
     && (/^\/api\/calendar\/my-schedule\/[0-9a-f]{64}$/.test(path)
       || /^\/api\/calendar\/feeds\/[0-9a-f]{64}$/.test(path)
-      || /^\/api\/calendar\/lists\/[0-9a-f]{64}$/.test(path));
+      || /^\/api\/calendar\/lists\/[0-9a-f]{64}$/.test(path)
+      || /^\/api\/calendar\/go\/[0-9a-f-]{36}$/.test(path));
 }
 
 function isAuthEntry(path: string) {

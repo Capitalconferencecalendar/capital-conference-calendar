@@ -4,10 +4,11 @@ import { getSupabaseConfig } from "../../../../../lib/supabase/config";
 import { getApprovedEventsByIds } from "../../../../../lib/discoveryDataset";
 import { buildScheduleCalendarExport } from "../../../../../lib/scheduleCalendarExport";
 import { recordCalendarDelivery } from "../../../../../lib/calendarFeedServer";
+import { calendarEventLinks } from "../../../../../lib/calendarLinkServer";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 
-export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
   const started = Date.now();
   let feedId: string | undefined;
@@ -26,7 +27,8 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
     feedId = data[0].feed_id as string | undefined;
     const ids = data.flatMap((row: { event_id: string | null }) => row.event_id ? [row.event_id] : []);
     const events = await getApprovedEventsByIds(ids);
-    const { content, eventCount } = buildScheduleCalendarExport(events, "My Event Schedule");
+    const links = feedId ? await calendarEventLinks(request, "schedule", feedId, events) : undefined;
+    const { content, eventCount } = buildScheduleCalendarExport(events, "My Event Schedule", new Date(), "My Schedule", links);
     if (feedId) {
       const id = feedId;
       after(() => recordCalendarDelivery("schedule", id, true, "200", eventCount, Date.now() - started));

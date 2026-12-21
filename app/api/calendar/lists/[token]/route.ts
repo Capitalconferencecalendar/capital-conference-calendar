@@ -3,9 +3,10 @@ import { after } from "next/server";
 import { calendarResponseHeaders, recordCalendarDelivery } from "../../../../../lib/calendarFeedServer";
 import { getApprovedEventsByIds } from "../../../../../lib/discoveryDataset";
 import { buildScheduleCalendarExport } from "../../../../../lib/scheduleCalendarExport";
+import { calendarEventLinks } from "../../../../../lib/calendarLinkServer";
 import { getSupabaseConfig } from "../../../../../lib/supabase/config";
 
-export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
   if (!/^[0-9a-f]{64}$/.test(token)) return new Response(null, { status: 404, headers: calendarResponseHeaders });
   const config = getSupabaseConfig();
@@ -23,7 +24,8 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
   try {
     const ids = data.flatMap((row: { event_id: string | null }) => row.event_id ? [row.event_id] : []);
     const events = await getApprovedEventsByIds(ids);
-    const { content, eventCount } = buildScheduleCalendarExport(events, data[0].feed_name, new Date(), "List");
+    const links = await calendarEventLinks(request, "list", feedId, events);
+    const { content, eventCount } = buildScheduleCalendarExport(events, data[0].feed_name, new Date(), "List", links);
     after(() => recordCalendarDelivery("list", feedId, true, "200", eventCount, Date.now() - started));
     return new Response(content, {
       headers: { ...calendarResponseHeaders, "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="ccc-list.ics"' },

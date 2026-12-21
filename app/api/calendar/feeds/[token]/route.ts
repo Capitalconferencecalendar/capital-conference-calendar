@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { calendarResponseHeaders, recordCalendarDelivery, sameCalendarOrigin } from "../../../../../lib/calendarFeedServer";
 import { parseDiscoveryFilters } from "../../../../../lib/calendarFilterContract";
 import { buildFilteredCalendar } from "../../../../../lib/calendarIcs";
+import { calendarEventLinks } from "../../../../../lib/calendarLinkServer";
 import { getApprovedFilteredEvents } from "../../../../../lib/discoveryDataset";
 import { getSupabaseConfig } from "../../../../../lib/supabase/config";
 import { createSupabaseServerClient } from "../../../../../lib/supabase/server";
@@ -11,7 +12,7 @@ import { createSupabaseServerClient } from "../../../../../lib/supabase/server";
 type Context = { params: Promise<{ token: string }> };
 const errorResponse = (message: string, status: number) => new Response(message, { status, headers: calendarResponseHeaders });
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const { token } = await context.params;
   if (!/^[0-9a-f]{64}$/.test(token)) return errorResponse("Not found.", 404);
   const config = getSupabaseConfig();
@@ -28,7 +29,8 @@ export async function GET(_request: Request, context: Context) {
   try {
     const query = parseDiscoveryFilters(new URLSearchParams(feed.filters.queryString || ""), true);
     const events = await getApprovedFilteredEvents(query);
-    const content = buildFilteredCalendar(events, query, feed.feed_name);
+    const links = await calendarEventLinks(request, "filtered", feed.feed_id, events);
+    const content = buildFilteredCalendar(events, query, feed.feed_name, new Date(), links);
     after(() => recordCalendarDelivery("filtered", feed.feed_id, true, "200", events.length, Date.now() - started));
     return new Response(content, {
       headers: { ...calendarResponseHeaders, "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="capital-conference-calendar.ics"' },
