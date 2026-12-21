@@ -63,7 +63,7 @@ const supportItems = [
   },
 ];
 
-export default function LandingPageClient() {
+export default function LandingPageClient({ registrationOpen = false }: { registrationOpen?: boolean }) {
   const router = useRouter();
   const [submitState, setSubmitState] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [betaModalOpen, setBetaModalOpen] = useState(false);
@@ -319,7 +319,7 @@ export default function LandingPageClient() {
                 Access Beta
               </button>
               <a
-                href="#request-access"
+                href={registrationOpen ? "/account/create" : "#request-access"}
                 style={{
                   height: "48px",
                   padding: "0 20px",
@@ -336,11 +336,11 @@ export default function LandingPageClient() {
                   boxShadow: "0 16px 34px rgba(37,99,235,0.26)",
                 }}
               >
-                Request Beta Access
+                {registrationOpen ? "Create Account" : "Request Beta Access"}
               </a>
             </div>
             <div style={{ color: "#9fb5cf", fontSize: "13px", fontWeight: 750 }}>
-              Limited beta access. We&apos;re selectively onboarding early users.
+              {registrationOpen ? "Create an account with a verified email to access CCC." : "Limited beta access. We&apos;re selectively onboarding early users."}
             </div>
           </div>
         </div>
@@ -514,17 +514,24 @@ export default function LandingPageClient() {
         >
           <div>
             <div style={{ color: "#7dd3fc", fontSize: "12px", fontWeight: 950, letterSpacing: "0.16em", textTransform: "uppercase" }}>
-              Request Beta Access
+              {registrationOpen ? "Create Account" : "Request Beta Access"}
             </div>
             <h2 style={{ margin: "10px 0 12px", color: "#ffffff", fontSize: "36px", lineHeight: 1.08 }}>
-              Request Beta Access
+              {registrationOpen ? "Create Account" : "Request Beta Access"}
             </h2>
             <p style={{ margin: 0, color: "#a9bdd6", fontSize: "15px", lineHeight: 1.65 }}>
-              We&apos;re currently onboarding a limited number of beta users. Share your information below and we&apos;ll reach out if we think there&apos;s a strong fit for testing.
+              {registrationOpen
+                ? "Create your professional account to explore conference intelligence and planning tools."
+                : "We're currently onboarding a limited number of beta users. Share your information below and we'll reach out if we think there's a strong fit for testing."}
             </p>
           </div>
 
-          {submitState === "success" ? (
+          {registrationOpen ? (
+            <div style={{ display: "grid", alignContent: "center", gap: 10 }}>
+              <a href="/account/create" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 8, background: "#2868d9", color: "#fff", textDecoration: "none", fontWeight: 800 }}>Create Account</a>
+              <span style={{ color: "#a9bdd6", fontSize: 13 }}>Already have an account? <a href="/account/sign-in" style={{ color: "#91c8ff" }}>Log In</a></span>
+            </div>
+          ) : submitState === "success" ? (
             <div
               style={{
                 borderRadius: "18px",
@@ -552,6 +559,7 @@ export default function LandingPageClient() {
                 <LandingInput label="Title" name="title" required />
               </div>
               <LandingInput label="Email" name="email" type="email" required />
+              <p style={{ margin: 0, color: "#a9bdd6", fontSize: 12 }}>We use these details to review and respond to your request. For privacy questions, contact info@capitalconferencecalendar.com.</p>
               <label className="landing-field-label" style={{ display: "grid", gap: "6px" }}>
                 <span style={labelStyle}>How did you hear about us?</span>
                 <textarea
@@ -608,7 +616,7 @@ export default function LandingPageClient() {
           }}
         >
           <strong style={{ color: "#dbeafe" }}>Capital Conference Calendar</strong>
-          <a href="#request-access" style={footerLinkStyle}>Request Beta Access</a>
+          <a href={registrationOpen ? "/account/create" : "#request-access"} style={footerLinkStyle}>{registrationOpen ? "Create Account" : "Request Beta Access"}</a>
         </div>
       </footer>
 

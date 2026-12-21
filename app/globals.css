@@ -509,6 +509,52 @@ body {
   }
 }
 
+.ccc-auth-header {
+  position: fixed;
+  top: 36px;
+  left: 0;
+  right: 0;
+  z-index: 49;
+  height: 70px;
+  background: linear-gradient(180deg, rgba(234, 241, 250, 0.97), rgba(243, 246, 250, 0.95));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.ccc-auth-header-inner {
+  width: min(100% - 32px, 1260px);
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ccc-auth-header-logo img {
+  display: block;
+  width: min(270px, 60vw);
+  height: 44px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.ccc-auth-header-login {
+  flex: none;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: #eef3f8;
+  border: 1px solid rgba(74, 111, 159, 0.2);
+  color: #173455;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ccc-auth-header-login:hover { background: #e1ecf8; }
+.ccc-auth-header-login:focus-visible { outline: 2px solid #2869b6; outline-offset: 3px; }
+
+.ccc-auth-shell:has(.ccc-unified-account-entry) { padding-top: 36px !important; }
+
 @media (max-width: 620px) {
   .ccc-app-frame,
   .ccc-header-grid {
@@ -903,3 +949,22 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+.ccc-account-monogram {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font: 600 15px/1 Georgia, "Times New Roman", serif;
+  color: #263c52;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+  border: 1px solid #8299aa;
+  background: radial-gradient(circle at 48% 45%, #d7e1e8 0 57%, #a9bac7 58%, #e9f2f8 71%, #7899af 100%);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.75), inset 0 -2px 3px rgba(35,61,81,.22), 0 1px 2px rgba(25,52,70,.18);
+}
+.ccc-account-monogram:hover { border-color: #4d87b5; }
+.ccc-account-monogram:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.ccc-account-monogram--menu { width: 34px; height: 34px; flex-basis: 34px; font-size: 13px; }

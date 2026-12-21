@@ -1,5 +1,5 @@
-import AuthForm from "../AuthForm";
+import AccountEntry from "../AccountEntry";
 
 export default function ForgotPasswordPage() {
-  return <AuthForm mode="forgot-password" />;
+  return <AccountEntry initialMode="forgot-password" />;
 }

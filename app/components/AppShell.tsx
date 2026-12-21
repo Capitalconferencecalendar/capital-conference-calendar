@@ -1,4 +1,5 @@
 import Header from "./Header";
+import AuthHeader from "./AuthHeader";
 import EventTicker from "./EventTicker";
 import Link from "next/link";
 import WebsiteActivityVisit from "./WebsiteActivityVisit";
@@ -17,6 +18,7 @@ type AppShellProps = {
     endDate: string;
     city: string;
   }>;
+  simpleAuthHeader?: boolean;
 };
 
 export default function AppShell({
@@ -27,11 +29,13 @@ export default function AppShell({
   children,
   rightRail,
   tickerEvents,
+  simpleAuthHeader = false,
 }: AppShellProps) {
   const isWorkspaceMode = active === "dashboard" || active === "events";
 
   return (
     <main
+      className={simpleAuthHeader ? "ccc-auth-shell" : undefined}
       style={{
         height: "100vh",
         background: "radial-gradient(110% 90% at 50% -10%, rgba(37,99,235,0.16) 0%, rgba(3,20,37,1) 52%), linear-gradient(180deg, #041527 0%, #031425 100%)",
@@ -44,7 +48,9 @@ export default function AppShell({
     >
       <WebsiteActivityVisit mode={workspaceMode} />
       <EventTicker events={tickerEvents} />
-      <Header active={active} searchQuery={searchQuery} workspaceMode={workspaceMode} />
+      {simpleAuthHeader
+        ? <AuthHeader />
+        : <Header active={active} searchQuery={searchQuery} workspaceMode={workspaceMode} />}
 
       <div
         className="ccc-app-frame"
@@ -91,7 +97,7 @@ export default function AppShell({
         </div>
       </div>
 
-      {!isWorkspaceMode ? (
+      {!isWorkspaceMode && !simpleAuthHeader ? (
       <footer
         style={{
           borderTop: "1px solid rgba(148, 163, 184, 0.18)",

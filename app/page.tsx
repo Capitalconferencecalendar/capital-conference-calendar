@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LandingPageClient from "./LandingPageClient";
+import { legalDocuments } from "../lib/accountAccessServer";
 
 export const metadata: Metadata = {
   title: "Capital Conference Database | Private Beta",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <LandingPageClient />;
+  return <LandingPageClient registrationOpen={Boolean(legalDocuments())} />;
 }

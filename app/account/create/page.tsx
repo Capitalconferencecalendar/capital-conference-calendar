@@ -1,5 +1,6 @@
-import AuthForm from "../AuthForm";
+import AccountEntry from "../AccountEntry";
+import { legalDocuments } from "../../../lib/accountAccessServer";
 
 export default function CreateAccountPage() {
-  return <AuthForm mode="create" />;
+  return <AccountEntry initialMode="create" legal={legalDocuments()} />;
 }

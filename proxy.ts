@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import { updateSupabaseSession } from "./lib/supabase/proxy";
 import { getSupabaseConfig } from "./lib/supabase/config";
+import { isActiveAccount } from "./lib/accountAccessServer";
 
 const noindex = "noindex, nofollow, noarchive";
 
@@ -16,6 +17,7 @@ function isCalendarRetrieval(path: string, method: string) {
 
 function isAuthEntry(path: string) {
   return path === "/account/sign-in"
+    || path === "/account/create"
     || path === "/account/forgot-password"
     || path === "/account/reset-password"
     || path === "/auth/callback"
@@ -47,9 +49,11 @@ export async function proxy(request: NextRequest) {
   const { data, error } = await supabase.auth.getUser();
   const allowed = !error && !!data.user?.email_confirmed_at
     && approved.includes(data.user.email?.toLowerCase() ?? "");
-  if (allowed) return withNoindex(response);
+  if (allowed && (path === "/account" || await isActiveAccount(data.user!.id))) return withNoindex(response);
 
-  if (path.startsWith("/api/") || data.user) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
+  if (path.startsWith("/api/")) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
+  if (data.user && !allowed) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
+  if (data.user) return withNoindex(NextResponse.redirect(new URL("/account", request.url)));
   const signIn = new URL("/account/sign-in", request.url);
   if (request.method === "GET" || request.method === "HEAD") {
     signIn.searchParams.set("next", `${path}${request.nextUrl.search}`);

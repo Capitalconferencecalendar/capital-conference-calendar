@@ -194,6 +194,7 @@ export default function Header({
   const [accountState, setAccountState] = useState<"loading" | "authenticated" | "anonymous">(
     () => getSupabaseConfig() ? "loading" : "anonymous"
   );
+  const [accountInitials, setAccountInitials] = useState("AC");
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
 
@@ -205,10 +206,22 @@ export default function Header({
     let verifiedUserId: string | null = null;
     const refresh = () => {
       const current = ++version;
-      void getVerifiedWorkspaceUser(supabase).then(({ user, error }) => {
+      void getVerifiedWorkspaceUser(supabase).then(async ({ user, error }) => {
         if (mounted && current === version) {
           verifiedUserId = !error && user?.id ? user.id : null;
           setAccountState(verifiedUserId ? "authenticated" : "anonymous");
+          if (!verifiedUserId) setAccountInitials("AC");
+        }
+        if (user?.id && !error) {
+          const { data: profile } = await supabase.from("profiles")
+            .select("first_name,last_name,display_name").eq("user_id", user.id).maybeSingle();
+          if (mounted && current === version) {
+            const names = [profile?.first_name, profile?.last_name].filter(Boolean) as string[];
+            const parts = names.length ? names : (profile?.display_name || "").trim().split(/\s+/).filter(Boolean);
+            setAccountInitials(parts.length >= 2
+              ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+              : "AC");
+          }
         }
       });
     };
@@ -219,6 +232,7 @@ export default function Header({
         version += 1;
         verifiedUserId = null;
         setAccountState("anonymous");
+        setAccountInitials("AC");
       } else if (event === "SIGNED_IN" && verifiedUserId !== (session?.user.id || null)) {
         invalidateWorkspaceAuth();
         window.setTimeout(refresh, 0);
@@ -257,7 +271,7 @@ export default function Header({
   const isMarketViewActive = workspaceMode === "marketview";
   const isMyViewActive = workspaceMode === "myview";
   const accountHref = accountState === "anonymous" ? "/account/sign-in" : "/account";
-  const accountLabel = accountState === "anonymous" ? "Sign In" : "Account";
+  const accountLabel = accountState === "authenticated" ? accountInitials : "Log In";
 
   return (
     <header
@@ -573,7 +587,9 @@ export default function Header({
                       }}
                     >
                       {"icon" in item && item.icon ? <NavIcon name={item.icon} /> : null}
-                      {item.label}
+                      {item.href === "/account" && accountState === "authenticated"
+                        ? <span className="ccc-account-monogram ccc-account-monogram--menu" aria-hidden="true">{accountInitials}</span>
+                        : item.label}
                     </Link>
                   ))}
                 </div>
@@ -618,11 +634,9 @@ export default function Header({
                 isActive={active === "submit"}
                 compact={false}
               />
-              {accountsNavigationEnabled ? <TopNavLink
-                href={accountHref}
-                label={accountLabel}
-                isActive={active === "account"}
-              /> : null}
+              {accountsNavigationEnabled ? accountState === "authenticated" ? (
+                <Link href="/account" className="ccc-account-monogram" aria-label="Account" title="Account">{accountInitials}</Link>
+              ) : <TopNavLink href={accountHref} label="Log In" isActive={active === "account"} /> : null}
             </>
           )}
         </div>
