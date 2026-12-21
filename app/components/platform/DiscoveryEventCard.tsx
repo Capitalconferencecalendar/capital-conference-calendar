@@ -6,6 +6,8 @@ import ContextHelpIcon from "./ContextHelpIcon";
 import type { WorkspaceEvent } from "../../discovery/DiscoveryClient";
 import type { SavedViewFilters } from "../../../lib/supabase/useSavedViews";
 import { buildDescription } from "../../../lib/discoveryCardHelpers";
+import { normalizeExternalUrl } from "../../../lib/discoveryCardHelpers";
+import { trackWebsiteActivity } from "../../../lib/websiteActivityClient";
 
 export type CardBadge = { label: string; tone: "hot" | "cluster" | "theme" };
 export type CardTag = { label: string; filterKey: Exclude<keyof SavedViewFilters, "dateRange">; filterLabel: string };
@@ -334,7 +336,11 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                         target={externalUrl ? "_blank" : undefined}
                         rel={externalUrl ? "noopener noreferrer" : undefined}
                         onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (externalUrl && externalUrl === normalizeExternalUrl(e.website || ""))
+                            trackWebsiteActivity("official_link_open", { eventId: e.id });
+                        }}
                         onMouseEnter={(event) => {
                           event.currentTarget.style.background = "rgba(194, 202, 214, 0.18)";
                           event.currentTarget.style.borderColor = "rgba(196,210,230,0.72)";

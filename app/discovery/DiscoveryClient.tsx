@@ -24,6 +24,9 @@ import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { excludeProcessedSelection, processSelectedSequentially } from "../../lib/selectionMembership";
 import { accountsEnabled } from "../../lib/accountsVisibility";
 import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
+import { useWebsiteActivitySignals } from "../../lib/useWebsiteActivitySignals";
+import { activityFilterCategory } from "../../lib/websiteActivity";
+import { trackWebsiteActivity } from "../../lib/websiteActivityClient";
 
 export type WorkspaceEvent = {
   id: string;
@@ -1407,6 +1410,12 @@ export default function EventsClient({
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<"soonest" | "city">("soonest");
   const [urlSeeded, setUrlSeeded] = useState(false);
+  useWebsiteActivitySignals({
+    ready: urlSeeded && workspaceIdentity !== null && workspaceIdentity !== "anonymous" && loadedPreferenceIdentity === workspaceIdentity,
+    search: searchQuery,
+    filterSignature: JSON.stringify([filters, filterMode, fromDate, toDate]),
+    category: activityFilterCategory(filters, fromDate, toDate),
+  });
   const [activeToolbarAction, setActiveToolbarAction] = useState<string>("");
   const [toolbarHelpText, setToolbarHelpText] = useState<string>("");
   const [scheduleActionMessage, setScheduleActionMessage] = useState<string>("");
@@ -4012,7 +4021,11 @@ useEffect(() => {
                     href={link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (link === normalizeExternalUrl(e.website || ""))
+                        trackWebsiteActivity("official_link_open", { eventId: e.id });
+                    }}
                     onMouseEnter={(event) => {
                       event.currentTarget.style.background = "rgba(194, 202, 214, 0.18)";
                       event.currentTarget.style.borderColor = "rgba(196,210,230,0.72)";
@@ -7670,7 +7683,10 @@ useEffect(() => {
 
                                       <div style={{ display: "grid", gridTemplateColumns: calendarCompact ? "1fr" : "repeat(4, minmax(0,1fr))", gap: "10px" }}>
                                         {buildEventLink(event) ? (
-                                          <a href={buildEventLink(event)} target="_blank" rel="noreferrer" style={{ height: "38px", borderRadius: "10px", border: "1px solid rgba(96,165,250,0.28)", background: "rgba(13,36,59,0.72)", color: "#dbeafe", fontSize: "12px", fontWeight: 800, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                                          <a href={buildEventLink(event)} target="_blank" rel="noreferrer" onClick={() => {
+                                            if (buildEventLink(event) === normalizeExternalUrl(event.website || ""))
+                                              trackWebsiteActivity("official_link_open", { eventId: event.id });
+                                          }} style={{ height: "38px", borderRadius: "10px", border: "1px solid rgba(96,165,250,0.28)", background: "rgba(13,36,59,0.72)", color: "#dbeafe", fontSize: "12px", fontWeight: 800, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                                             Event Link
                                           </a>
                                         ) : null}

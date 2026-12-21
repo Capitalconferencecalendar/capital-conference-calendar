@@ -1,6 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 import { ensureProfile } from "../../../lib/supabase/profile";
+import { recordWebsiteActivity } from "../../../lib/websiteActivityServer";
 
 export async function GET(request: NextRequest) {
   const tokenHash = request.nextUrl.searchParams.get("token_hash");
@@ -13,6 +14,8 @@ export async function GET(request: NextRequest) {
       const { data } = await supabase.auth.getClaims();
       if (data?.claims) {
         const profileError = await ensureProfile(supabase, data.claims.sub);
+        if (!profileError && type === "email")
+          after(() => recordWebsiteActivity(data.claims!.sub, { action: "sign_in" }));
         const destination = profileError
           ? "/account?setup=failed"
           : type === "recovery" ? "/account/reset-password" : "/account";

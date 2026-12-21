@@ -6,6 +6,7 @@ import AddToCalendar from "../components/AddToCalendar";
 import ControlPanel from "../components/platform/ControlPanel";
 import ContextHelpIcon from "../components/platform/ContextHelpIcon";
 import DiscoveryEventCard from "../components/platform/DiscoveryEventCard";
+import { trackWebsiteActivity } from "../../lib/websiteActivityClient";
 import FilterMatchingControl from "../components/platform/FilterMatchingControl";
 import SharedFilterRail, { type PlatformFiltersState, type PlatformFilterOptions, type PlatformFilterSection, type PlatformFilterKey } from "../components/platform/SharedFilterRail";
 import type { DiscoveryEvent, DiscoveryPage } from "../../lib/discoveryDataset";
@@ -989,6 +990,7 @@ export default function MyViewClient() {
                       {audiences.length ? (scheduleDisplay === "compact" ? <span className={styles.compactPlanningMarks}>{audiences.map(({ value, label, abbreviation, tone }) => <PlanningMark key={value} label={label} abbreviation={abbreviation} tone={tone} />)}</span> : <span className={styles.detailedPlanningMarks}>{audiences.map(({ value, label, abbreviation, tone }) => <span className={styles.detailedPlanningRow} key={value}><PlanningMark label={label} abbreviation={abbreviation} tone={tone} /><span>{label}</span></span>)}</span>) : <span className={styles.addPlanning}>+ Add</span>}
                     </button>
                     <button className={styles.expandRow} type="button" aria-expanded={expanded} aria-controls={expanded ? `schedule-detail-${id}` : undefined} aria-label={`${expanded ? "Hide" : "Show"} intelligence details for ${event?.title || "scheduled event"}`} onClick={() => {
+                      if (!expanded && event) trackWebsiteActivity("conference_details_open", { eventId: id });
                       setExpandedScheduleIds((previous) => {
                         const next = new Set(previous);
                         if (next.has(id)) next.delete(id); else next.add(id);
@@ -1036,9 +1038,9 @@ export default function MyViewClient() {
                         <ul className={styles.timelineList}>{overlaps.map((other) => <li key={other.id}><Link href={`/discovery?schedule=1&eventId=${encodeURIComponent(other.id)}`}>{other.title}</Link><span>{timelineDayLabel(other.startDate)}{other.endDate && other.endDate !== other.startDate ? `–${timelineDayLabel(other.endDate)}` : ""}{other.city ? ` · ${[other.city, other.state || other.country].filter(Boolean).join(", ")}` : ""}</span></li>)}</ul>
                       </details></div> : null}
                       <div className={styles.eventActionFooter} aria-label="Event actions">
-                        {officialUrl ? <a className={styles.eventAction} href={officialUrl} target="_blank" rel="noopener noreferrer"><IntelligenceIcon kind="link" />Event Link</a> : <span className={`${styles.eventAction} ${styles.eventActionUnavailable}`} title="Official event website unavailable"><IntelligenceIcon kind="link" />Event Link unavailable</span>}
+                        {officialUrl ? <a className={styles.eventAction} href={officialUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackWebsiteActivity("official_link_open", { eventId: id })}><IntelligenceIcon kind="link" />Event Link</a> : <span className={`${styles.eventAction} ${styles.eventActionUnavailable}`} title="Official event website unavailable"><IntelligenceIcon kind="link" />Event Link unavailable</span>}
                         <AddToCalendar title={event.title} startDate={event.startDate} endDate={event.endDate} location={[event.venue, event.city, event.state || event.country].filter(Boolean).join(", ")} description={[event.organizer && `Organizer: ${event.organizer}`, event.conferenceType && `Conference Type: ${event.conferenceType}`].filter(Boolean).join("\n")} url={officialUrl} fullWidth workspaceAction triggerIcon={<IntelligenceIcon kind="calendar" />} />
-                        <Link className={styles.eventAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`}><IntelligenceIcon kind="profile" />Full Event Profile</Link>
+                        <Link className={styles.eventAction} href={`/discovery?schedule=1&eventId=${encodeURIComponent(id)}`} onClick={() => trackWebsiteActivity("conference_details_open", { eventId: id })}><IntelligenceIcon kind="profile" />Full Event Profile</Link>
                       </div>
                     </div> : <div className={styles.state}>Conference intelligence is unavailable while this event is outside the current approved index.</div>}
                   </div> : null}
@@ -1095,7 +1097,11 @@ export default function MyViewClient() {
                       {event && context && parts ? <DiscoveryEventCard
                         savedListCard
                         variant={listDisplay === "detailed" || expandedListCardKeys.has(`${list.id}:${id}`) ? "detailed" : "compact"}
-                        onToggleExpanded={listDisplay === "compact" ? () => setExpandedListCardKeys((previous) => { const next = new Set(previous); const key = `${list.id}:${id}`; if (next.has(key)) next.delete(key); else next.add(key); return next; }) : undefined}
+                        onToggleExpanded={listDisplay === "compact" ? () => {
+                          const key = `${list.id}:${id}`;
+                          if (!expandedListCardKeys.has(key)) trackWebsiteActivity("conference_details_open", { eventId: id });
+                          setExpandedListCardKeys((previous) => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+                        } : undefined}
                         e={event} index={index} selected={selectedEventIds.has(id)} scheduled={scheduled}
                         isHot={context.isHot} isCluster={context.isCluster} isFeatured={context.isFeatured}
                         parts={parts} isMultiDay={isMultiDay}

@@ -3,8 +3,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createSupabaseServerClient } from "../../lib/supabase/server";
 import { ensureProfile } from "../../lib/supabase/profile";
+import { recordWebsiteActivity } from "../../lib/websiteActivityServer";
 
 type AuthResult = { error: string; success: string };
 
@@ -98,6 +100,7 @@ export async function signIn(_previous: AuthResult, formData: FormData): Promise
   if (!data.user) return { error: "We couldn't verify your account. Please try again.", success: "" };
   const profileError = await ensureProfile(supabase, data.user.id);
   if (profileError) return { error: "Signed in, but profile setup did not finish. Please try again.", success: "" };
+  after(() => recordWebsiteActivity(data.user!.id, { action: "sign_in" }));
   revalidatePath("/account");
   redirect(safeWorkspaceReturn(formData));
 }

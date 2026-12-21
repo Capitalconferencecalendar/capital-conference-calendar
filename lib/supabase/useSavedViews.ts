@@ -1,4 +1,5 @@
 "use client";
+import { trackWebsiteActivity } from "../websiteActivityClient";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
@@ -142,6 +143,7 @@ export function useSavedViews() {
         event_count: input.eventCount,
       }).select("id").single();
       if (writeError || !data) throw new Error("Could not save this view. Try again.");
+      trackWebsiteActivity("filter_set_create", { savedViewId: data.id });
       if (!await refreshSavedViews()) throw new Error("Filter set saved, but could not refresh Saved Filter Sets. Try again.");
       return data.id as string;
     } finally { setBusy(false); }
@@ -157,6 +159,7 @@ export function useSavedViews() {
       const { data, error: writeError } = await supabase.from("saved_views").update({ name: trimmed })
         .eq("id", viewId).eq("user_id", userId).select("id").maybeSingle();
       if (writeError || !data) throw new Error("Could not rename this view. Try again.");
+      trackWebsiteActivity("filter_set_update", { savedViewId: viewId });
       if (!await refreshSavedViews()) throw new Error("Filter set renamed, but could not refresh Saved Filter Sets. Try again.");
       return true;
     } finally { setBusy(false); }
@@ -186,6 +189,7 @@ export function useSavedViews() {
         ({ data, error: writeError } = await remove(true));
       }
       if (writeError || !data) throw new Error("Could not delete this filter set. Try again.");
+      trackWebsiteActivity("filter_set_delete", { savedViewId: viewId });
       if (owner.current === userId) {
         readVersion.current += 1;
         setViews((previous) => previous.filter((view) => view.id !== viewId));

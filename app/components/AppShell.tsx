@@ -1,6 +1,7 @@
 import Header from "./Header";
 import EventTicker from "./EventTicker";
 import Link from "next/link";
+import WebsiteActivityVisit from "./WebsiteActivityVisit";
 
 type AppShellProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -41,6 +42,7 @@ export default function AppShell({
         paddingTop: "106px",
       }}
     >
+      <WebsiteActivityVisit mode={workspaceMode} />
       <EventTicker events={tickerEvents} />
       <Header active={active} searchQuery={searchQuery} workspaceMode={workspaceMode} />
 

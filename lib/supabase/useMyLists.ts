@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
 import { removeListEvents, restoreListEvents } from "./listMembershipState";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
+import { trackWebsiteActivity } from "../websiteActivityClient";
 
 export type MyList = { id: string; name: string; eventIds: string[]; createdAt: string };
 type ListsStatus = "loading" | "anonymous" | "ready" | "error";
@@ -149,6 +150,8 @@ export function useMyLists() {
           throw new Error("Could not save the selected events. Try again.");
         }
       }
+      trackWebsiteActivity("list_create", { listId: data.id });
+      uniqueIds.forEach((eventId) => trackWebsiteActivity("list_membership_add", { listId: data.id, eventId }));
       if (!await refreshLists()) throw new Error("List saved, but could not refresh Lists. Try again.");
       return data.id as string;
     } finally {
@@ -194,6 +197,7 @@ export function useMyLists() {
         throw new Error("Could not delete the list. Try again.");
       }
       if (!deleted) throw new Error("This list is unavailable.");
+      trackWebsiteActivity("list_delete", { listId });
       if (!await refreshLists()) throw new Error("List deleted, but could not refresh Lists. Try again.");
       return true;
     } finally {
@@ -211,11 +215,12 @@ export function useMyLists() {
       const { data: owner, error: ownerError } = await supabase.from("lists")
         .select("id").eq("id", listId).eq("user_id", userId).maybeSingle();
       if (ownerError || !owner) throw new Error("This list is unavailable.");
-      const { error: writeError } = await supabase.from("list_events").upsert(
+      const { data, error: writeError } = await supabase.from("list_events").upsert(
         uniqueIds.map((eventId) => ({ list_id: listId, event_id: eventId })),
         { onConflict: "list_id,event_id", ignoreDuplicates: true }
-      );
+      ).select("event_id");
       if (writeError) throw new Error("Could not add events to the list. Try again.");
+      data?.forEach((row) => trackWebsiteActivity("list_membership_add", { listId, eventId: row.event_id }));
       if (!await refreshLists()) throw new Error("Events saved, but could not refresh Lists. Try again.");
       return true;
     } finally {
@@ -244,9 +249,10 @@ export function useMyLists() {
       const { data: listOwner, error: ownerError } = await supabase.from("lists")
         .select("id").eq("id", listId).eq("user_id", userId).maybeSingle();
       if (ownerError || !listOwner) throw new Error("This list is unavailable.");
-      const { error: writeError } = await supabase.from("list_events")
-        .delete().eq("list_id", listId).in("event_id", affected);
+      const { data, error: writeError } = await supabase.from("list_events")
+        .delete().eq("list_id", listId).in("event_id", affected).select("event_id");
       if (writeError) throw new Error("Could not remove events from the list. Try again.");
+      data?.forEach((row) => trackWebsiteActivity("list_membership_remove", { listId, eventId: row.event_id }));
     });
     removalQueues.current.set(listId, write);
     try {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "./browser";
 import { applyParticipation, settleParticipation } from "./scheduleEntryState";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "./workspaceRefresh";
+import { trackWebsiteActivity } from "../websiteActivityClient";
 
 type ScheduleStatus = "loading" | "anonymous" | "ready" | "error";
 
@@ -212,6 +213,7 @@ export function useEventSchedule() {
         { onConflict: "user_id,event_id", ignoreDuplicates: true }
       ).select(scheduleColumns);
       if (writeError) throw writeError;
+      data?.forEach((row) => trackWebsiteActivity("schedule_add", { eventId: row.event_id }));
       if (version === ownerVersion.current && owner.current === userId && data?.length) {
         const inserted = data.map((row) => toEntry(row as ScheduleRow));
         inserted.forEach((entry) => confirmedEntries.current.set(entry.eventId, entry));
@@ -280,6 +282,7 @@ export function useEventSchedule() {
       const { data, error: writeError } = await supabase.from("user_schedule")
         .delete().eq("user_id", userId).eq("event_id", eventId).select("event_id");
       if (writeError) throw writeError;
+      data?.forEach((row) => trackWebsiteActivity("schedule_remove", { eventId: row.event_id }));
       if (version === ownerVersion.current && owner.current === userId && data?.length) {
         confirmedEntries.current.delete(eventId);
         editVersions.current.delete(eventId);
@@ -304,9 +307,10 @@ export function useEventSchedule() {
     try {
       await Promise.allSettled([...writeQueues.current.values()]);
       if (version !== ownerVersion.current) return false;
-      const { error: writeError } = await supabase.from("user_schedule")
-        .delete().eq("user_id", userId);
+      const { data, error: writeError } = await supabase.from("user_schedule")
+        .delete().eq("user_id", userId).select("event_id");
       if (writeError) throw writeError;
+      data?.forEach((row) => trackWebsiteActivity("schedule_remove", { eventId: row.event_id }));
       if (version === ownerVersion.current && owner.current === userId) {
         confirmedEntries.current.clear();
         editVersions.current.clear();

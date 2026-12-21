@@ -1,6 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 import { ensureProfile } from "../../../lib/supabase/profile";
+import { recordWebsiteActivity } from "../../../lib/websiteActivityServer";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
@@ -15,6 +16,8 @@ export async function GET(request: NextRequest) {
       const { data } = await supabase.auth.getClaims();
       if (data?.claims) {
         const profileError = await ensureProfile(supabase, data.claims.sub);
+        if (!profileError && next !== "/account/reset-password")
+          after(() => recordWebsiteActivity(data.claims!.sub, { action: "sign_in" }));
         const response = NextResponse.redirect(new URL(profileError ? "/account?setup=failed" : next, request.url));
         response.headers.set("Cache-Control", "private, no-store");
         return response;

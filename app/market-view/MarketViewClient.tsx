@@ -14,6 +14,8 @@ import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { accountsEnabled } from "../../lib/accountsVisibility";
 import { openCalendarSubscription } from "../../lib/calendarSubscriptionClient";
+import { useWebsiteActivitySignals } from "../../lib/useWebsiteActivitySignals";
+import { activityFilterCategory } from "../../lib/websiteActivity";
 
 const quickActions = ["Clear Selection", "Share Selected", "Save Filter Set", "Save Selected", "Add to Schedule"];
 
@@ -593,6 +595,12 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   const { views: savedViews, status: viewsStatus, error: viewsError, busy: viewsBusy, refreshSavedViews, createSavedView, renameSavedView, deleteSavedView } = useSavedViews();
   const workspaceIdentity = useWorkspaceIdentity();
   const [loadedPreferenceIdentity, setLoadedPreferenceIdentity] = useState<string | null>(null);
+  useWebsiteActivitySignals({
+    ready: workspaceIdentity !== null && workspaceIdentity !== "anonymous" && loadedPreferenceIdentity === workspaceIdentity,
+    search: "",
+    filterSignature: JSON.stringify([filters, filterMode, viewScope]),
+    category: activityFilterCategory(filters),
+  });
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [viewActionMessage, setViewActionMessage] = useState("");
   const [eventScheduleOpen, setEventScheduleOpen] = useState(false);
