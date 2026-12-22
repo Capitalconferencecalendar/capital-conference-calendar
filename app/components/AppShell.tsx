@@ -19,6 +19,7 @@ type AppShellProps = {
     city: string;
   }>;
   simpleAuthHeader?: boolean;
+  hideHeader?: boolean;
 };
 
 export default function AppShell({
@@ -30,6 +31,7 @@ export default function AppShell({
   rightRail,
   tickerEvents,
   simpleAuthHeader = false,
+  hideHeader = false,
 }: AppShellProps) {
   const isWorkspaceMode = active === "dashboard" || active === "events";
 
@@ -43,12 +45,12 @@ export default function AppShell({
         fontFamily: "var(--font-body), Arial, sans-serif",
         overflowX: "hidden",
         overflowY: isWorkspaceMode ? "hidden" : "auto",
-        paddingTop: "106px",
+        paddingTop: hideHeader ? "36px" : "106px",
       }}
     >
       <WebsiteActivityVisit mode={workspaceMode} />
       <EventTicker events={tickerEvents} />
-      {simpleAuthHeader
+      {hideHeader ? null : simpleAuthHeader
         ? <AuthHeader />
         : <Header active={active} searchQuery={searchQuery} workspaceMode={workspaceMode} />}
 
