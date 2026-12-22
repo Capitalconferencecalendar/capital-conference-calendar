@@ -1,6 +1,6 @@
 import AccountEntry from "../AccountEntry";
-import { legalDocuments } from "../../../lib/accountAccessServer";
+import { registrationLegalDocuments } from "../../../lib/legalRelease";
 
 export default function CreateAccountPage() {
-  return <AccountEntry initialMode="create" legal={legalDocuments()} />;
+  return <AccountEntry initialMode="create" legal={registrationLegalDocuments()} />;
 }

@@ -19,8 +19,8 @@ export function LegalAcceptanceForm({ legal }: { legal: Legal }) {
   return <form action={action} style={{ display: "grid", gap: 12 }}>
     <h2 style={{ margin: 0, color: "#fff", fontSize: 19 }}>Complete account setup</h2>
     <p style={{ margin: 0, color: "#b8cde5", fontSize: 13 }}>Review the current documents before using your workspace.</p>
-    <label style={label}><span><input type="checkbox" name="acceptTerms" required /> I accept the <a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>.</span></label>
-    <label style={label}><span><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge the <a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>.</span></label>
+    <label style={label}><span><input type="checkbox" name="acceptTerms" required /> I have read and agree to the <a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>.</span></label>
+    <label style={label}><span><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge that I have read the <a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>.</span></label>
     {state.error ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>{state.error}</p> : null}
     {state.success ? <p role="status" style={{ color: "#86efac", margin: 0 }}>{state.success}</p> : null}
     <button type="submit" disabled={pending} style={button}>Continue</button>

@@ -2,9 +2,17 @@
 
 ## Launch conditions
 
-Registration is fail-closed until all four server environment values are set:
-`CCC_TERMS_URL`, `CCC_TERMS_VERSION`, `CCC_PRIVACY_URL`, and
-`CCC_PRIVACY_VERSION`. URLs must use HTTPS and point to the approved documents.
+Registration is fail-closed until `CCC_LEGAL_APPROVED=true` and
+`CCC_REGISTRATION_ENABLED=true` are explicitly set, in addition to
+`CCC_TERMS_URL`, `CCC_TERMS_VERSION`, `CCC_TERMS_APPROVED_SHA256`,
+`CCC_PRIVACY_URL`, `CCC_PRIVACY_VERSION`, and
+`CCC_PRIVACY_APPROVED_SHA256`. The URL paths must be `/legal/terms` and
+`/legal/privacy` on the configured `NEXT_PUBLIC_CALENDAR_ORIGIN` HTTPS origin.
+Only Version `1.0` is bundled in this checkpoint. The SHA-256 values must match
+the exact reviewed document bytes. Leave both release switches unset while the
+bundled files are drafts. Setting URLs or versions alone never opens signup.
+Legal approval may permit existing users to accept documents while registration
+remains closed; registration has its own founder-controlled switch.
 Do not use the existing information disclaimer as a substitute. Confirm email
 verification is enabled in Supabase Auth before opening registration. A signup
 that receives an immediate authenticated session is refused by the application.
@@ -19,11 +27,12 @@ Existing users are backfilled with `legacy_access = true` to avoid inventing
 legal acceptance or interrupting their workspace. When approved documents are
 available, the Account page asks them to accept. New users require a server-
 completed registration record and email verification before workspace access.
-Legal versions and timestamps are stored in `account_access`; the timestamps
-come from the database clock. Clients have no insert or update permission on
-that table.
+The latest legal versions and timestamps are stored in `account_access`;
+append-only `account_legal_acceptances` rows preserve each version and exact
+SHA-256 document reference. Timestamps come from the database clock. Clients
+have no insert or update permission on either table.
 
-Leave the four legal variables unset in hosted Development until the documents
+Leave the release switches unset in hosted Development until the documents
 and version identifiers are approved. Existing verified users keep their
 Schedules, Lists, Saved Filter Sets, subscriptions, and activity history.
 They can sign in, complete missing professional profile fields on the dedicated
@@ -36,7 +45,8 @@ suspended account remains suspended.
 1. Confirm the target is Development project `knljnlsxsejlnfrfecbe` and that
    migrations through `20261222000000` are present. Check whether the account
    migration is already applied before executing SQL.
-2. Review and apply `20261223000000_open_professional_accounts.sql` to
+2. Review and apply `20261223000000_open_professional_accounts.sql` followed by
+   `20261224000000_account_legal_acceptance_history.sql` to
    Development only. It backfills existing Auth users as legacy accounts,
    extends profiles, creates protected legal/status records, and gates
    workspace and token-feed access. It does not delete user or activity data.
@@ -44,7 +54,9 @@ suspended account remains suspended.
    transaction. Keep registration disabled during this step.
 4. Confirm Supabase Auth email confirmation and the tester gate. Deploy the
    reviewed branch to `ccc-development` only after database and build checks.
-5. Configure the four legal variables only after document approval, then run
+5. Replace draft metadata with approved effective dates, obtain attorney and
+   founder approval, and configure the legal values and release switches only
+   afterward. Recompute hashes whenever document bytes change. Then run
    the complete hosted signup and acceptance checks before opening registration.
 
 ## Hosted validation checklist
@@ -71,9 +83,9 @@ minute and was stopped. TypeScript, focused registration tests, a production-
 style webpack build, and rolled-back PostgreSQL account tests passed. Diagnose
 the ESLint stall separately; it is not evidence of a code failure.
 
-The database records accepted legal versions, but changing the configured
-versions does not automatically block an already active account until it
-accepts the newer documents. Define and verify a legal-version upgrade
+The Account page offers newer approved versions when the stored version differs,
+but changing the configured versions does not automatically block an already
+active account until it accepts them. Define and verify a legal-version upgrade
 enforcement process before a document revision is launched.
 
 ## Founder suspension and reinstatement

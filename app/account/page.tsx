@@ -36,7 +36,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
       ) : null}
       {access?.status === "suspended" ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>This account is currently unavailable. Contact CCC support.</p> : null}
       {!access ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>Account setup is incomplete. Contact CCC support.</p> : null}
-      {access?.status === "active" && (!active || (access.legacy_access && legal)) ? (
+      {access?.status === "active" && (!active || (legal && (access.legacy_access || access.terms_version !== legal.termsVersion || access.privacy_version !== legal.privacyVersion))) ? (
         legal ? <LegalAcceptanceForm legal={legal} /> : <p role="status" style={{ color: "#fcd34d", margin: 0 }}>The Terms and Privacy Policy are being prepared. Your workspace data remains saved.</p>
       ) : null}
       {active && profile ? <>

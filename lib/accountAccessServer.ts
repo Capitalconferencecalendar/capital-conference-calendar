@@ -1,17 +1,10 @@
 import "server-only";
 
 import { calendarServiceClient } from "./calendarFeedServer";
+import { approvedLegalDocuments } from "./legalRelease";
 
 export function legalDocuments() {
-  const termsVersion = process.env.CCC_TERMS_VERSION?.trim();
-  const privacyVersion = process.env.CCC_PRIVACY_VERSION?.trim();
-  const termsUrl = process.env.CCC_TERMS_URL?.trim();
-  const privacyUrl = process.env.CCC_PRIVACY_URL?.trim();
-  const validUrl = (value: string | undefined) => {
-    try { return !!value && new URL(value).protocol === "https:"; } catch { return false; }
-  };
-  if (!termsVersion || !privacyVersion || !validUrl(termsUrl) || !validUrl(privacyUrl)) return null;
-  return { termsVersion, privacyVersion, termsUrl: termsUrl!, privacyUrl: privacyUrl! };
+  return approvedLegalDocuments();
 }
 
 export async function isActiveAccount(userId: string): Promise<boolean> {

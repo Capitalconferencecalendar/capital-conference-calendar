@@ -109,8 +109,8 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
           </label>
         ) : null}
         {mode === "create" && legal ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
-          <label><input type="checkbox" name="acceptTerms" required /> I have read and accept the <a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>.</label>
-          <label><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge the <a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>.</label>
+          <label><input type="checkbox" name="acceptTerms" required /> I have read and agree to the <a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>.</label>
+          <label><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge that I have read the <a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>.</label>
         </div> : null}
         {registrationClosed ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
           <label><input type="checkbox" /> Terms and Conditions acceptance</label>

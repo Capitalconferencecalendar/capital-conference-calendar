@@ -33,6 +33,10 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (isCalendarRetrieval(path, request.method)) return withNoindex(NextResponse.next({ request }));
   if (isAuthEntry(path)) return withNoindex(await updateSupabaseSession(request));
+  if ((path === "/legal/terms" || path === "/legal/privacy")
+    && process.env.CCC_LOCAL_LEGAL_PREVIEW === "true"
+    && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname))
+    return withNoindex(NextResponse.next({ request }));
 
   const config = getSupabaseConfig();
   const approved = process.env.CCC_DEV_TESTER_EMAILS?.split(",")

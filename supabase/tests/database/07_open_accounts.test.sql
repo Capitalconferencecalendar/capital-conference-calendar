@@ -67,6 +67,10 @@ select throws_ok(
   $$update public.account_access set status = 'suspended' where user_id = '00000000-0000-4000-8000-0000000000d1'$$,
   '42501', null, 'A cannot change account status'
 );
+select throws_ok(
+  $$select count(*) from public.account_legal_acceptances$$,
+  '42501', null, 'Client cannot read protected legal acceptance history'
+);
 
 set local role postgres;
 update public.account_access set status = 'suspended'
@@ -134,14 +138,14 @@ select ok(not public.account_is_active('00000000-0000-4000-8000-0000000000d4'),
 select is((select count(*) from public.user_schedule), 0::bigint,
   'Direct signup cannot read workspace data');
 select throws_ok(
-  $$select public.complete_professional_registration('00000000-0000-4000-8000-0000000000d4', 'direct-signup@example.test', 'Direct', 'User', 'Independent', 'Advisor', null, 'terms', 'privacy')$$,
+  $$select public.complete_professional_registration('00000000-0000-4000-8000-0000000000d4', 'direct-signup@example.test', 'Direct', 'User', 'Independent', 'Advisor', null, 'terms', 'privacy', repeat('a', 64), repeat('b', 64))$$,
   '42501', null, 'Client cannot complete its own registration record'
 );
 
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 select lives_ok(
-  $$select public.complete_professional_registration('00000000-0000-4000-8000-0000000000d4', 'direct-signup@example.test', 'Direct', 'User', 'Independent', 'Advisor', null, 'terms-test', 'privacy-test')$$,
+  $$select public.complete_professional_registration('00000000-0000-4000-8000-0000000000d4', 'direct-signup@example.test', 'Direct', 'User', 'Independent', 'Advisor', null, 'terms-test', 'privacy-test', repeat('a', 64), repeat('b', 64))$$,
   'Server can atomically complete a verified registration'
 );
 set local role postgres;
@@ -149,6 +153,24 @@ select ok((select terms_accepted_at is not null and privacy_acknowledged_at is n
   and terms_version = 'terms-test' and privacy_version = 'privacy-test'
   from public.account_access where user_id = '00000000-0000-4000-8000-0000000000d4'),
   'Legal versions and server timestamps are stored');
+select is((select count(*) from public.account_legal_acceptances where user_id = '00000000-0000-4000-8000-0000000000d4'),
+  1::bigint, 'Registration writes immutable legal acceptance history');
+select ok((select terms_sha256 = repeat('a', 64) and privacy_sha256 = repeat('b', 64)
+  from public.account_legal_acceptances where user_id = '00000000-0000-4000-8000-0000000000d4'),
+  'History identifies exact accepted document checksums');
+select throws_ok(
+  $$update public.account_legal_acceptances set terms_version = 'changed' where user_id = '00000000-0000-4000-8000-0000000000d4'$$,
+  'P0001', 'Legal acceptance history is immutable', 'History cannot be overwritten');
+set local role service_role;
+select ok(public.accept_account_documents('00000000-0000-4000-8000-0000000000d1', 'terms-v2', 'privacy-v2', repeat('c', 64), repeat('d', 64)),
+  'Existing account can accept a newer version');
+select ok(public.accept_account_documents('00000000-0000-4000-8000-0000000000d1', 'terms-v2', 'privacy-v2', repeat('c', 64), repeat('d', 64)),
+  'Repeated same-version acceptance is idempotent in history');
+set local role postgres;
+select is((select count(*) from public.account_legal_acceptances where user_id = '00000000-0000-4000-8000-0000000000d1'),
+  1::bigint, 'Repeated acceptance creates one historical row');
+select ok(public.accept_account_documents('00000000-0000-4000-8000-0000000000d2', 'terms', 'privacy', null, repeat('b', 64)) is false,
+  'NULL checksum is refused');
 set local role authenticated;
 set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000d4';

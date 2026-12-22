@@ -10,6 +10,7 @@ import { recordWebsiteActivity } from "../../lib/websiteActivityServer";
 import { accountAccess, isActiveAccount, legalDocuments } from "../../lib/accountAccessServer";
 import { calendarServiceClient } from "../../lib/calendarFeedServer";
 import { validateProfessionalDetails } from "../../lib/accountRegistration";
+import { registrationLegalDocuments } from "../../lib/legalRelease";
 
 type AuthResult = { error: string; success: string };
 
@@ -54,7 +55,7 @@ async function appOrigin() {
 }
 
 export async function createAccount(_previous: AuthResult, formData: FormData): Promise<AuthResult> {
-  const legal = legalDocuments();
+  const legal = registrationLegalDocuments();
   if (!legal) return { error: "Registration is temporarily unavailable.", success: "" };
   const { details, error: detailsError } = validateProfessionalDetails(formData);
   if (!details) return { error: detailsError || "Check your professional details.", success: "" };
@@ -89,6 +90,7 @@ export async function createAccount(_previous: AuthResult, formData: FormData): 
     p_first_name: details.firstName, p_last_name: details.lastName,
     p_company: details.company, p_title: details.title, p_linkedin_url: details.linkedinUrl,
     p_terms_version: legal.termsVersion, p_privacy_version: legal.privacyVersion,
+    p_terms_sha256: legal.termsHash, p_privacy_sha256: legal.privacyHash,
   });
   if (setupError) return { error: "Account setup could not finish. Contact support.", success: "" };
   return { error: "", success: "Check your email for a verification link, then sign in." };
@@ -144,6 +146,7 @@ export async function acceptLegalDocuments(_previous: AuthResult, formData: Form
   const { data: updated, error: writeError } = await service.rpc("accept_account_documents", {
     p_user_id: data.user.id, p_terms_version: legal.termsVersion,
     p_privacy_version: legal.privacyVersion,
+    p_terms_sha256: legal.termsHash, p_privacy_sha256: legal.privacyHash,
   });
   if (writeError || updated !== true) return { error: "Account setup could not finish. Contact support.", success: "" };
   revalidatePath("/account");
