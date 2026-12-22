@@ -8,6 +8,7 @@ import { getSupabaseConfig } from "../../lib/supabase/config";
 import { accountsEnabled } from "../../lib/accountsVisibility";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "../../lib/supabase/workspaceRefresh";
 import { trackWebsiteActivity } from "../../lib/websiteActivityClient";
+import PlatformFeedback from "./PlatformFeedback";
 
 type HeaderProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -272,6 +273,9 @@ export default function Header({
   const isMyViewActive = workspaceMode === "myview";
   const accountHref = accountState === "anonymous" ? "/account/sign-in" : "/account";
   const accountLabel = accountState === "authenticated" ? accountInitials : "Log In";
+  const feedbackSection = workspaceMode === "discovery" ? "discovery"
+    : workspaceMode === "marketview" ? "market_intel"
+      : workspaceMode === "myview" ? "workspace" : null;
 
   return (
     <header
@@ -511,6 +515,7 @@ export default function Header({
         >
           {compactNav ? (
             <>
+              {feedbackSection && accountState === "authenticated" ? <PlatformFeedback section={feedbackSection} /> : null}
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
@@ -634,6 +639,7 @@ export default function Header({
                 isActive={active === "submit"}
                 compact={false}
               />
+              {feedbackSection && accountState === "authenticated" ? <PlatformFeedback section={feedbackSection} /> : null}
               {accountsNavigationEnabled ? accountState === "authenticated" ? (
                 <Link href="/account" className="ccc-account-monogram" aria-label="Account" title="Account">{accountInitials}</Link>
               ) : <TopNavLink href={accountHref} label="Log In" isActive={active === "account"} /> : null}
