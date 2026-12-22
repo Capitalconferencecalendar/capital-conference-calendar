@@ -9,19 +9,37 @@ idempotency by `(user_id, request_id)` and limits each account to five reports
 per ten minutes and twenty per day. Browser roles have no access to feedback
 records, resolution status, or notification state.
 
-## Notification dependency
+## Development notification delivery
 
-The repository has Supabase Auth mail for verification and password recovery,
-but no approved general-purpose outbound email service or founder recipient
-configuration. Each stored feedback report has a protected notification record
-with `pending_configuration` status. This preserves feedback but **does not send
-an email**. Before early access, approve an existing transactional email sender
-or another authorized mail transport, configure a server-only API credential,
-verified sender address, and designated founder/support recipients, then add a
-small queue consumer with retry/failure reporting. Delivery must occur only
-after storage and must not make an otherwise successful submission appear to
-fail. Do not put recipient addresses, credentials, or report text in URLs or
-application logs.
+After the submission transaction, Next.js `after()` runs the server-only worker
+without waiting for delivery in the HTTP response. No new queue or DB grants.
+Missing configuration leaves the row at `pending_configuration`. Configuration
+alone does not send the backlog. See [transactional email](transactional-email.md).
+
+The worker conditionally updates the existing status and attempt count to claim
+one report. A pending lease expires after 90 seconds. Timeouts, transport
+failures, 408, 429 and 5xx are retried after 2 then 8 seconds, with a five-second
+provider timeout. Other HTTP errors fail immediately. `sent` means the provider
+returned an ID, not inbox receipt. `failed` stores only a fixed error code.
+No raw error payload, message, URL, credential or recipient belongs in logs.
+
+For an interrupted function, failed send or previously unconfigured submission:
+
+1. In Development SQL Editor, inspect only feedback_id, delivery_status,
+   attempts, last_attempt_at and last_error_code from public.platform_feedback_notification.
+   Check Resend for prior acceptance. Confirm recipient approval and correct
+   the cause before retrying. Do not edit queue rows to force delivery.
+2. In a trusted operator environment with the same Development-only server
+   variables and SUPABASE_SECRET_KEY, run Node 24:
+   `node --experimental-strip-types scripts/retry-feedback.mjs FEEDBACK_UUID`.
+   Never put keys in command arguments. This is a single explicitly authorized
+   retry, not an unauthenticated HTTP endpoint. Sent rows and live leases are
+   skipped. A terminated process can leave a stale row; there is no unattended
+   scheduled sweeper. Inspect stale rows during test runs.
+3. Retries reuse the same Resend idempotency key. A changed recipient or
+   profile can cause a provider conflict; reconcile rather than changing the
+   key. Sending stops at 23 hours from submission, inside the provider's
+   24-hour window. Reconcile old rows manually against provider records.
 
 ## Privacy and account closure
 
@@ -35,7 +53,4 @@ retention rule does not automatically apply to feedback text. No screenshots,
 IP addresses, user agents, passwords, or calendar tokens are collected by this
 feature.
 
-The account/legal migrations and this feedback migration must be reviewed and
-applied in order to an isolated Development database before authenticated
-end-to-end testing. This checkpoint does not apply any hosted migration, enable
-registration, or change Production.
+No mail setting changes the registration or legal approval gates.

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { notifyFounders } from "../../../lib/feedbackNotificationServer";
 import { isActiveAccount } from "../../../lib/accountAccessServer";
 import { calendarServiceClient } from "../../../lib/calendarFeedServer";
 import { getApprovedEventsByIds } from "../../../lib/discoveryDataset";
@@ -55,5 +57,7 @@ export async function POST(request: Request) {
     console.error("Feedback storage failed", { code: error.code });
     return Response.json({ error: "Feedback could not be submitted. Please try again." }, { status: 503, headers });
   }
+  // Storage is authoritative. Provider errors must not change this response.
+  after(() => notifyFounders(service, data));
   return Response.json({ id: data }, { status: 201, headers });
 }

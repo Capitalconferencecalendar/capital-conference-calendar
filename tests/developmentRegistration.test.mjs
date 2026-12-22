@@ -9,6 +9,22 @@ const configured = {
   CCC_DEV_TESTER_EMAILS: "tester@example.com",
 };
 
+test("only the explicitly authorized Development plus address joins existing testers", () => {
+  const env = { ...configured, CCC_DEV_TESTER_EMAILS: " other@example.org, tester@example.com",
+    CCC_DEV_TESTER_ALIAS: " Tester+verify@EXAMPLE.COM " };
+  const existing = ["other@example.org", "tester@example.com"];
+  assert.deepEqual(developmentTesterEmails(env), [...existing, "tester+verify@example.com"]);
+  for (const change of [
+    { CCC_DEV_TESTER_ALIAS: "tester+verify@another.org" },
+    { CCC_DEV_TESTER_ALIAS: "tester+*@example.com" },
+    { CCC_DEV_TESTER_ALIAS: "tester+verify@example.com,tester+second@example.com" },
+    { CCC_DEV_REGISTRATION_TEST_ENABLED: "false" },
+    { NEXT_PUBLIC_SUPABASE_URL: "https://other.supabase.co" },
+    { NEXT_PUBLIC_CALENDAR_ORIGIN: "https://example.com" },
+  ]) assert.deepEqual(developmentTesterEmails({ ...env, ...change }), existing);
+  assert.deepEqual(developmentTesterEmails({ ...env, CCC_DEV_TESTER_EMAILS: "" }), []);
+});
+
 test("Development test registration fails closed outside its exact project and opt-in", () => {
   assert.equal(developmentRegistrationConfigured(configured), true);
   assert.equal(developmentRegistrationConfigured({ ...configured, CCC_DEV_REGISTRATION_TEST_ENABLED: "false" }), false);

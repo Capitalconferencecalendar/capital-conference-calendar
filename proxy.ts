@@ -6,6 +6,7 @@ import { getSupabaseConfig } from "./lib/supabase/config";
 import { isActiveAccount } from "./lib/accountAccessServer";
 import { isProfessionalProfileComplete } from "./lib/accountRegistration";
 import { developmentAccessCookieName, hasDevelopmentAccessCookie } from "./lib/developmentGate";
+import { developmentTesterEmails } from "./lib/developmentRegistration";
 
 const noindex = "noindex, nofollow, noarchive";
 
@@ -52,8 +53,7 @@ export async function proxy(request: NextRequest) {
     return withNoindex(NextResponse.next({ request }));
 
   const config = getSupabaseConfig();
-  const approved = process.env.CCC_DEV_TESTER_EMAILS?.split(",")
-    .map((email) => email.trim().toLowerCase()).filter(Boolean) ?? [];
+  const approved = developmentTesterEmails();
   if (!config || !approved.length) return withNoindex(new NextResponse("Development access is unavailable.", { status: 503 }));
 
   const response = await updateSupabaseSession(request);
