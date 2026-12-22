@@ -1,6 +1,6 @@
 import AccountEntry from "../AccountEntry";
-import { registrationLegalDocuments } from "../../../lib/legalRelease";
+import { registrationDocuments } from "../../../lib/registrationDocumentsServer";
 
-export default function CreateAccountPage() {
-  return <AccountEntry initialMode="create" legal={registrationLegalDocuments()} />;
+export default async function CreateAccountPage() {
+  return <AccountEntry initialMode="create" legal={await registrationDocuments()} />;
 }

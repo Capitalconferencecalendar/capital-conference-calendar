@@ -74,11 +74,11 @@ export default function LandingPageClient({ registrationOpen = false }: { regist
   useEffect(() => {
     if (!isEnteringBeta) return;
 
-    router.prefetch("/discovery");
+    router.prefetch("/account/create");
     let timeout: number | null = null;
     const frame = window.requestAnimationFrame(() => {
       timeout = window.setTimeout(() => {
-        router.push("/discovery");
+        router.push("/account/create");
       }, 2400);
     });
 

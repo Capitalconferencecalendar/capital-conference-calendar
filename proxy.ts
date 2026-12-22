@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { updateSupabaseSession } from "./lib/supabase/proxy";
 import { getSupabaseConfig } from "./lib/supabase/config";
 import { isActiveAccount } from "./lib/accountAccessServer";
+import { isProfessionalProfileComplete } from "./lib/accountRegistration";
+import { developmentAccessCookieName, hasDevelopmentAccessCookie } from "./lib/developmentGate";
 
 const noindex = "noindex, nofollow, noarchive";
 
@@ -32,7 +34,18 @@ function withNoindex(response: NextResponse) {
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (isCalendarRetrieval(path, request.method)) return withNoindex(NextResponse.next({ request }));
+  if (path === "/api/beta-access" && request.method === "POST")
+    return withNoindex(NextResponse.next({ request }));
+  if (path === "/api/request-access" && request.method === "POST"
+    && request.headers.get("origin") === request.nextUrl.origin)
+    return withNoindex(NextResponse.next({ request }));
+  if (path === "/") return withNoindex(NextResponse.next({ request }));
   if (isAuthEntry(path)) return withNoindex(await updateSupabaseSession(request));
+  if ((path === "/legal/terms" || path === "/legal/privacy")
+    && request.nextUrl.hostname === "ccc-development.vercel.app"
+    && process.env.CCC_DEV_REGISTRATION_TEST_ENABLED === "true"
+    && await hasDevelopmentAccessCookie(request.cookies.get(developmentAccessCookieName)?.value))
+    return withNoindex(NextResponse.next({ request }));
   if ((path === "/legal/terms" || path === "/legal/privacy")
     && process.env.CCC_LOCAL_LEGAL_PREVIEW === "true"
     && ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname))
@@ -53,7 +66,15 @@ export async function proxy(request: NextRequest) {
   const { data, error } = await supabase.auth.getUser();
   const allowed = !error && !!data.user?.email_confirmed_at
     && approved.includes(data.user.email?.toLowerCase() ?? "");
-  if (allowed && (path === "/account" || await isActiveAccount(data.user!.id))) return withNoindex(response);
+  if (allowed && path === "/account") return withNoindex(response);
+  if (allowed && await isActiveAccount(data.user!.id)) {
+    const { data: profile } = await supabase.from("profiles")
+      .select("first_name,last_name,company,title,linkedin_url")
+      .eq("user_id", data.user!.id).maybeSingle();
+    if (isProfessionalProfileComplete(profile)) return withNoindex(response);
+    if (path.startsWith("/api/")) return withNoindex(new NextResponse("Complete your profile.", { status: 403 }));
+    return withNoindex(NextResponse.redirect(new URL("/account", request.url)));
+  }
 
   if (path.startsWith("/api/")) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
   if (data.user && !allowed) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));

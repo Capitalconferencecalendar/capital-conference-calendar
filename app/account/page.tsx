@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "../../lib/supabase/server";
 import { signOut } from "./actions";
 import { accountAccess, isActiveAccount, legalDocuments } from "../../lib/accountAccessServer";
 import { LegalAcceptanceForm, ProfessionalProfileForm } from "./AccountForms";
+import { isProfessionalProfileComplete } from "../../lib/accountRegistration";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,14 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
   const access = await accountAccess(data.claims.sub);
   const active = await isActiveAccount(data.claims.sub);
   const legal = legalDocuments();
+  const profileComplete = isProfessionalProfileComplete(profile);
+  const onboarding = active && !profileComplete;
 
   return (
     <section style={{ display: "grid", gap: "20px" }}>
       <div style={{ borderBottom: "1px solid rgba(147,197,253,0.2)", paddingBottom: "18px" }}>
         <div style={{ color: "#7dc6ff", fontSize: "11px", fontWeight: 900, textTransform: "uppercase" }}>Account</div>
-        <h1 style={{ margin: "7px 0 0", color: "#f8fbff", fontSize: "28px" }}>Your Account</h1>
+        <h1 style={{ margin: "7px 0 0", color: "#f8fbff", fontSize: "28px" }}>{onboarding ? "Complete Your Professional Profile" : "Your Account"}</h1>
       </div>
       <div style={{ color: "#dbeafe", fontSize: "14px", overflowWrap: "anywhere" }}>{email}</div>
       {params?.password === "updated" ? <p role="status" style={{ color: "#86efac", margin: 0 }}>Your password has been updated.</p> : null}
@@ -40,7 +43,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
         legal ? <LegalAcceptanceForm legal={legal} /> : <p role="status" style={{ color: "#fcd34d", margin: 0 }}>The Terms and Privacy Policy are being prepared. Your workspace data remains saved.</p>
       ) : null}
       {active && profile ? <>
-        <ProfessionalProfileForm profile={profile} />
+        <ProfessionalProfileForm profile={profile} onboarding={onboarding} />
         <section style={{ display: "grid", gap: 7 }}>
           <h2 style={{ color: "#fff", fontSize: 19, margin: 0 }}>Account security</h2>
           <Link href="/account/forgot-password" style={{ color: "#91c8ff", fontSize: 14 }}>Reset password by email</Link>

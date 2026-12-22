@@ -23,6 +23,14 @@ export type ProfessionalDetails = {
   linkedinUrl: string | null;
 };
 
+export function isProfessionalProfileComplete(profile: {
+  first_name?: string | null; last_name?: string | null; company?: string | null;
+  title?: string | null; linkedin_url?: string | null;
+} | null): boolean {
+  return Boolean(profile && [profile.first_name, profile.last_name, profile.company, profile.title]
+    .every((value) => typeof value === "string" && value.trim().length > 0));
+}
+
 export function validLinkedinUrl(value: string): string | null {
   if (!value) return null;
   try {
@@ -37,7 +45,7 @@ export function validLinkedinUrl(value: string): string | null {
   }
 }
 
-export function validateProfessionalDetails(form: FormData): { details?: ProfessionalDetails; error?: string } {
+export function validateProfessionalDetails(form: FormData, requirePersonalLinkedin = true): { details?: ProfessionalDetails; error?: string } {
   const read = (field: string) => {
     const value = form.get(field);
     return typeof value === "string" ? value.trim() : "";
@@ -59,7 +67,7 @@ export function validateProfessionalDetails(form: FormData): { details?: Profess
   const linkedinUrl = validLinkedinUrl(linkedinInput);
   if (linkedinInput && !linkedinUrl)
     return { error: "Enter a full LinkedIn profile URL beginning with https://www.linkedin.com/in/." };
-  if (requiresLinkedinForEmail(email) && !linkedinUrl)
+  if (requirePersonalLinkedin && requiresLinkedinForEmail(email) && !linkedinUrl)
     return { error: "Add your professional LinkedIn profile when using a personal email address." };
 
   return { details: { firstName, lastName, company, title, email, linkedinUrl } };

@@ -25,7 +25,7 @@ export function approvedLegalDocuments(env: NodeJS.ProcessEnv = process.env) {
   const termsHash = draftDocumentHash("terms");
   const privacyHash = draftDocumentHash("privacy");
   if (env.CCC_TERMS_APPROVED_SHA256 !== termsHash || env.CCC_PRIVACY_APPROVED_SHA256 !== privacyHash) return null;
-  return { termsVersion: "1.0", privacyVersion: "1.0", termsUrl, privacyUrl, termsHash, privacyHash };
+  return { kind: "approved" as const, termsVersion: "1.0", privacyVersion: "1.0", termsUrl, privacyUrl, termsHash, privacyHash };
 }
 
 export function registrationLegalDocuments(env: NodeJS.ProcessEnv = process.env) {

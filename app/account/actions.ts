@@ -9,8 +9,9 @@ import { ensureProfile } from "../../lib/supabase/profile";
 import { recordWebsiteActivity } from "../../lib/websiteActivityServer";
 import { accountAccess, isActiveAccount, legalDocuments } from "../../lib/accountAccessServer";
 import { calendarServiceClient } from "../../lib/calendarFeedServer";
-import { validateProfessionalDetails } from "../../lib/accountRegistration";
-import { registrationLegalDocuments } from "../../lib/legalRelease";
+import { isProfessionalProfileComplete, validateProfessionalDetails } from "../../lib/accountRegistration";
+import { developmentTesterEmails } from "../../lib/developmentRegistration";
+import { registrationDocuments } from "../../lib/registrationDocumentsServer";
 
 type AuthResult = { error: string; success: string };
 
@@ -55,10 +56,12 @@ async function appOrigin() {
 }
 
 export async function createAccount(_previous: AuthResult, formData: FormData): Promise<AuthResult> {
-  const legal = registrationLegalDocuments();
+  const legal = await registrationDocuments();
   if (!legal) return { error: "Registration is temporarily unavailable.", success: "" };
   const { details, error: detailsError } = validateProfessionalDetails(formData);
   if (!details) return { error: detailsError || "Check your professional details.", success: "" };
+  if (legal.kind === "development-test" && !developmentTesterEmails().includes(details.email))
+    return { error: "This email is not authorized for Development account testing.", success: "" };
   if (formData.get("acceptTerms") !== "on" || formData.get("acknowledgePrivacy") !== "on")
     return { error: "Review and accept the Terms and acknowledge the Privacy Policy.", success: "" };
   const email = details.email;
@@ -85,13 +88,17 @@ export async function createAccount(_previous: AuthResult, formData: FormData): 
     return { error: "", success: "Check your email for a verification link if an account can be created." };
   const service = calendarServiceClient();
   if (!service) return { error: "Account setup could not finish. Contact support.", success: "" };
-  const { error: setupError } = await service.rpc("complete_professional_registration", {
+  const common = {
     p_user_id: data.user.id, p_email: email,
     p_first_name: details.firstName, p_last_name: details.lastName,
     p_company: details.company, p_title: details.title, p_linkedin_url: details.linkedinUrl,
-    p_terms_version: legal.termsVersion, p_privacy_version: legal.privacyVersion,
     p_terms_sha256: legal.termsHash, p_privacy_sha256: legal.privacyHash,
-  });
+  };
+  const { error: setupError } = legal.kind === "development-test"
+    ? await service.rpc("complete_development_test_registration", common)
+    : await service.rpc("complete_professional_registration", {
+      ...common, p_terms_version: legal.termsVersion, p_privacy_version: legal.privacyVersion,
+    });
   if (setupError) return { error: "Account setup could not finish. Contact support.", success: "" };
   return { error: "", success: "Check your email for a verification link, then sign in." };
 }
@@ -129,7 +136,10 @@ export async function signIn(_previous: AuthResult, formData: FormData): Promise
   }
   after(() => recordWebsiteActivity(data.user!.id, { action: "sign_in" }));
   revalidatePath("/account");
-  if (!await isActiveAccount(data.user.id)) redirect("/account");
+  const { data: profile } = await supabase.from("profiles")
+    .select("first_name,last_name,company,title,linkedin_url").eq("user_id", data.user.id).maybeSingle();
+  if (!await isActiveAccount(data.user.id) || !isProfessionalProfileComplete(profile))
+    redirect("/account");
   redirect(safeWorkspaceReturn(formData));
 }
 
@@ -159,7 +169,8 @@ export async function updateProfessionalProfile(_previous: AuthResult, formData:
   if (error || !data?.user || !await isActiveAccount(data.user.id))
     return { error: "Your account session is unavailable. Sign in again.", success: "" };
   formData.set("email", data.user.email || "");
-  const { details, error: detailsError } = validateProfessionalDetails(formData);
+  const access = await accountAccess(data.user.id);
+  const { details, error: detailsError } = validateProfessionalDetails(formData, !access?.legacy_access);
   if (!details) return { error: detailsError || "Check your profile details.", success: "" };
   const { error: writeError } = await supabase!.from("profiles").update({
     first_name: details.firstName, last_name: details.lastName,
@@ -168,6 +179,16 @@ export async function updateProfessionalProfile(_previous: AuthResult, formData:
   }).eq("user_id", data.user.id);
   if (writeError) return { error: "Your profile could not be saved.", success: "" };
   revalidatePath("/account");
+  if (formData.get("onboarding") === "true") {
+    const { data: updated } = await supabase!.from("profiles")
+      .select("first_name,last_name,company,title,linkedin_url").eq("user_id", data.user.id).maybeSingle();
+    if (!isProfessionalProfileComplete(updated))
+      return { error: "Complete all required professional information to continue.", success: "" };
+    if (!await isActiveAccount(data.user.id))
+      return { error: "Your account still needs access setup. Review the requirement shown above.", success: "" };
+    revalidatePath("/my-view");
+    redirect("/my-view");
+  }
   return { error: "", success: "Profile updated." };
 }
 

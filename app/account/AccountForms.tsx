@@ -27,10 +27,12 @@ export function LegalAcceptanceForm({ legal }: { legal: Legal }) {
   </form>;
 }
 
-export function ProfessionalProfileForm({ profile }: { profile: Profile }) {
+export function ProfessionalProfileForm({ profile, onboarding = false }: { profile: Profile; onboarding?: boolean }) {
   const [state, action, pending] = useActionState(updateProfessionalProfile, { error: "", success: "" });
   return <form action={action} style={{ display: "grid", gap: 14 }}>
-    <h2 style={{ margin: 0, color: "#fff", fontSize: 19 }}>Professional profile</h2>
+    {onboarding ? <input type="hidden" name="onboarding" value="true" /> : null}
+    <h2 style={{ margin: 0, color: "#fff", fontSize: 19 }}>{onboarding ? "Professional details" : "Professional profile"}</h2>
+    {onboarding ? <p style={{ margin: 0, color: "#b8cde5", fontSize: 14 }}>Complete your professional information to continue to Capital Conference Database.</p> : null}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
       <label style={label}>First name<input style={input} name="firstName" defaultValue={profile.first_name || ""} required maxLength={120} /></label>
       <label style={label}>Last name<input style={input} name="lastName" defaultValue={profile.last_name || ""} required maxLength={120} /></label>
@@ -40,6 +42,6 @@ export function ProfessionalProfileForm({ profile }: { profile: Profile }) {
     <label style={label}>LinkedIn profile URL<input style={input} type="url" name="linkedinUrl" defaultValue={profile.linkedin_url || ""} maxLength={300} placeholder="https://www.linkedin.com/in/your-name" /></label>
     {state.error ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>{state.error}</p> : null}
     {state.success ? <p role="status" style={{ color: "#86efac", margin: 0 }}>{state.success}</p> : null}
-    <button type="submit" disabled={pending} style={button}>Save profile</button>
+    <button type="submit" disabled={pending} style={button}>{onboarding ? "Save and Continue" : "Save Changes"}</button>
   </form>;
 }

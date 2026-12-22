@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { requiresLinkedinForEmail, validateProfessionalDetails, validLinkedinUrl } from "../lib/accountRegistration.ts";
+import { isProfessionalProfileComplete, requiresLinkedinForEmail, validateProfessionalDetails, validLinkedinUrl } from "../lib/accountRegistration.ts";
 
 function details(email, linkedinUrl = "") {
   const form = new FormData();
@@ -38,4 +38,16 @@ test("professional fields accept legitimate punctuation but reject empty and ove
   form.set("title", "Advisor");
   form.set("email", "ana@company.example");
   assert.ok(validateProfessionalDetails(form).error);
+});
+
+test("legacy onboarding uses core professional fields while new registration retains LinkedIn validation", () => {
+  const profile = { first_name: "Ana", last_name: "O'Neil", company: "Independent", title: "Advisor", linkedin_url: null };
+  assert.equal(isProfessionalProfileComplete(profile), true);
+  assert.equal(isProfessionalProfileComplete({ ...profile, title: " " }), false);
+  assert.equal(isProfessionalProfileComplete(null), false);
+  assert.match(details("ana@gmail.com").error, /LinkedIn/);
+  assert.equal(details("ana@gmail.com").details, undefined);
+  const legacyForm = new FormData();
+  for (const [key, value] of Object.entries({ firstName: "Ana", lastName: "O'Neil", company: "Independent", title: "Advisor", email: "ana@gmail.com" })) legacyForm.set(key, value);
+  assert.equal(validateProfessionalDetails(legacyForm, false).details?.email, "ana@gmail.com");
 });

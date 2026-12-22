@@ -33,7 +33,7 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
   mode: Mode;
   linkError?: boolean;
   next?: string;
-  legal?: { termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string } | null;
+  legal?: { kind: "approved" | "development-test"; termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string } | null;
   embedded?: boolean;
   onModeChange?: (mode: "create" | "sign-in" | "forgot-password") => void;
 }) {
@@ -109,8 +109,9 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
           </label>
         ) : null}
         {mode === "create" && legal ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
-          <label><input type="checkbox" name="acceptTerms" required /> I have read and agree to the <a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>.</label>
-          <label><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge that I have read the <a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>.</label>
+          {legal.kind === "development-test" ? <p role="note" style={{ margin: 0, color: "#fcd34d" }}>Development test only. These are unapproved drafts; your acknowledgment is not binding acceptance of final legal documents.</p> : null}
+          <label><input type="checkbox" name="acceptTerms" required /> {legal.kind === "development-test" ? "I have reviewed the draft " : "I have read and agree to the "}<a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
+          <label><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge that I have read the {legal.kind === "development-test" ? "draft " : ""}<a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
         </div> : null}
         {registrationClosed ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
           <label><input type="checkbox" /> Terms and Conditions acceptance</label>

@@ -9,7 +9,7 @@ import AuthForm from "./AuthForm";
 import styles from "./account.module.css";
 
 type EntryMode = "create" | "sign-in" | "forgot-password";
-type LegalDocuments = { termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string } | null;
+type LegalDocuments = { kind: "approved" | "development-test"; termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string } | null;
 
 export default function AccountEntry({ initialMode, legal, linkError = false, next }: {
   initialMode: EntryMode;
