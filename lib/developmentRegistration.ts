@@ -14,11 +14,15 @@ function developmentTestSite(env: NodeJS.ProcessEnv) {
 export function developmentTesterEmails(env: NodeJS.ProcessEnv = process.env) {
   const approved = (env.CCC_DEV_TESTER_EMAILS || "").split(",")
     .map((email) => email.trim().toLowerCase()).filter(Boolean);
-  // Preserve the write-only Vercel Secret. Never strip tags from an incoming login.
-  const alias = env.CCC_DEV_TESTER_ALIAS?.trim().toLowerCase();
-  const parts = alias?.match(/^([a-z0-9._-]+)\+[a-z0-9_-]+@([a-z0-9.-]+)$/);
-  if (alias && parts && developmentTestSite(env) && approved.includes(parts[1] + "@" + parts[2])
-    && !approved.includes(alias)) approved.push(alias);
+  if (!developmentTestSite(env)) return approved;
+  // Keep both write-only Vercel values intact. Each alias needs an approved base.
+  const aliases = [env.CCC_DEV_TESTER_ALIAS, ...(env.CCC_DEV_TESTER_ADDITIONAL_ALIASES || "").split(",")];
+  for (const entry of aliases) {
+    const alias = entry?.trim().toLowerCase();
+    const parts = alias?.match(/^([a-z0-9._-]+)\+[a-z0-9_-]+@([a-z0-9.-]+)$/);
+    if (alias && parts && approved.includes(parts[1] + "@" + parts[2]) && !approved.includes(alias))
+      approved.push(alias);
+  }
   return approved;
 }
 
