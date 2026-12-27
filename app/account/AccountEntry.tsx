@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import logo from "../../public/landing-database-logo-white.png";
 import discoveryPreview from "../../public/account-discovery-database.jpg";
-import AuthForm from "./AuthForm";
+import AuthForm, { emptyRegistration } from "./AuthForm";
 import styles from "./account.module.css";
 
 type EntryMode = "create" | "sign-in" | "forgot-password";
@@ -18,6 +18,9 @@ export default function AccountEntry({ initialMode, legal, linkError = false, ne
   next?: string;
 }) {
   const [mode, setMode] = useState<EntryMode>(initialMode);
+  // Only professional details outlive the keyed form, never passwords or consent.
+  const [draft, setDraft] = useState(emptyRegistration);
+  const [submitting, setSubmitting] = useState(false);
 
   return (
     <div className={`${styles.registration} ccc-unified-account-entry`}>
@@ -41,11 +44,15 @@ export default function AccountEntry({ initialMode, legal, linkError = false, ne
       </div>
       <div className={styles.formArea}>
         <div className={styles.modeSwitch} role="tablist" aria-label="Account access">
-          <button type="button" role="tab" aria-selected={mode === "create"} className={mode === "create" ? styles.modeActive : undefined} onClick={() => setMode("create")}>Create Account</button>
-          <button type="button" role="tab" aria-selected={mode !== "create"} className={mode !== "create" ? styles.modeActive : undefined} onClick={() => setMode("sign-in")}>Log In</button>
+          <button type="button" role="tab" disabled={submitting} aria-selected={mode === "create"} className={mode === "create" ? styles.modeActive : undefined} onClick={() => setMode("create")}>Create Account</button>
+          <button type="button" role="tab" disabled={submitting} aria-selected={mode !== "create"} className={mode !== "create" ? styles.modeActive : undefined} onClick={() => setMode("sign-in")}>Log In</button>
         </div>
         <div role="tabpanel" className={styles.modePanel}>
-          <AuthForm key={mode} mode={mode} legal={legal} linkError={mode === "sign-in" && linkError} next={next} embedded onModeChange={setMode} />
+          <AuthForm
+            key={mode} mode={mode} legal={legal} linkError={mode === "sign-in" && linkError}
+            next={next} embedded onModeChange={setMode} onPendingChange={setSubmitting}
+            draft={draft} setDraft={setDraft}
+          />
         </div>
       </div>
     </div>

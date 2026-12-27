@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect } from "react";
 import { createAccount, requestPasswordReset, signIn, updatePassword } from "./actions";
 import { requiresLinkedinForEmail } from "../../lib/accountRegistration";
 import styles from "./account.module.css";
 
 type Mode = "create" | "sign-in" | "forgot-password" | "reset-password";
+
+export const emptyRegistration = {
+  firstName: "", lastName: "", company: "", title: "", email: "", linkedinUrl: "",
+};
+type RegistrationDraft = typeof emptyRegistration;
 
 const fieldStyle: React.CSSProperties = {
   display: "block",
@@ -29,21 +34,42 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-export default function AuthForm({ mode, linkError = false, next, legal, embedded = false, onModeChange }: {
+export default function AuthForm({
+  mode, linkError = false, next, legal, embedded = false, onModeChange, onPendingChange,
+  draft = emptyRegistration, setDraft,
+}: {
   mode: Mode;
   linkError?: boolean;
   next?: string;
   legal?: { kind: "approved" | "development-test"; termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string } | null;
   embedded?: boolean;
   onModeChange?: (mode: "create" | "sign-in" | "forgot-password") => void;
+  onPendingChange?: (pending: boolean) => void;
+  draft?: RegistrationDraft;
+  setDraft?: React.Dispatch<React.SetStateAction<RegistrationDraft>>;
 }) {
-  const [emailValue, setEmailValue] = useState("");
-  const linkedinRequired = mode === "create" && requiresLinkedinForEmail(emailValue);
+  function registrationField(name: keyof RegistrationDraft) {
+    return {
+      name,
+      value: draft[name],
+      onChange(event: React.ChangeEvent<HTMLInputElement>) {
+        const value = event.currentTarget.value;
+        setDraft?.(previous => ({ ...previous, [name]: value }));
+      },
+    };
+  }
+  const linkedinRequired = mode === "create" && requiresLinkedinForEmail(draft.email);
   const action = mode === "create" ? createAccount
     : mode === "sign-in" ? signIn
       : mode === "forgot-password" ? requestPasswordReset
         : updatePassword;
   const [state, formAction, pending] = useActionState(action, { error: "", success: "" });
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [onPendingChange, pending]);
+  useEffect(() => {
+    if (mode === "create" && state.success) setDraft?.(emptyRegistration);
+  }, [mode, state, setDraft]);
   const title = mode === "create" ? "Create Account"
     : mode === "sign-in" ? "Sign In"
       : mode === "forgot-password" ? "Forgot Password"
@@ -67,25 +93,25 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
 
       <form action={formAction} style={{ display: "grid", gap: "18px" }}>
         {mode === "sign-in" && next ? <input type="hidden" name="next" value={next} /> : null}
-        <fieldset className={styles.fields} disabled={registrationClosed}>
+        <fieldset className={styles.fields} disabled={registrationClosed || pending}>
         {mode === "create" ? <>
           <div className={styles.nameGrid}>
-            <label style={labelStyle}>First name<input style={fieldStyle} name="firstName" autoComplete="given-name" required maxLength={120} /></label>
-            <label style={labelStyle}>Last name<input style={fieldStyle} name="lastName" autoComplete="family-name" required maxLength={120} /></label>
+            <label style={labelStyle}>First name<input style={fieldStyle} {...registrationField("firstName")} autoComplete="given-name" required maxLength={120} /></label>
+            <label style={labelStyle}>Last name<input style={fieldStyle} {...registrationField("lastName")} autoComplete="family-name" required maxLength={120} /></label>
           </div>
-          <label style={labelStyle}>Company or organization<input style={fieldStyle} name="company" autoComplete="organization" required maxLength={120} /></label>
-          <label style={labelStyle}>Professional title<input style={fieldStyle} name="title" autoComplete="organization-title" required maxLength={120} /></label>
+          <label style={labelStyle}>Company or organization<input style={fieldStyle} {...registrationField("company")} autoComplete="organization" required maxLength={120} /></label>
+          <label style={labelStyle}>Professional title<input style={fieldStyle} {...registrationField("title")} autoComplete="organization-title" required maxLength={120} /></label>
         </> : null}
         {mode !== "reset-password" ? (
           <label style={labelStyle}>
             Email
-            <input style={fieldStyle} type="email" name="email" autoComplete="email" required maxLength={254} value={mode === "create" ? emailValue : undefined} onChange={mode === "create" ? (event) => setEmailValue(event.target.value) : undefined} />
+            <input style={fieldStyle} type="email" {...(mode === "create" ? registrationField("email") : { name: "email" })} autoComplete="email" required maxLength={254} />
           </label>
         ) : null}
         {mode === "create" ? <>
           <p style={{ margin: 0, color: "#a9bfd8", fontSize: 12 }}>A professional email is encouraged. Personal email addresses are welcome with a professional LinkedIn profile.</p>
           <label style={labelStyle}>LinkedIn profile URL <span style={{ fontWeight: 400 }}>{linkedinRequired ? "(required for this email)" : "(optional for professional email)"}</span>
-            <input style={fieldStyle} type="url" name="linkedinUrl" placeholder="https://www.linkedin.com/in/your-name" maxLength={300} required={linkedinRequired} />
+            <input style={fieldStyle} type="url" {...registrationField("linkedinUrl")} placeholder="https://www.linkedin.com/in/your-name" maxLength={300} required={linkedinRequired} />
           </label>
         </> : null}
         {mode !== "forgot-password" ? (
@@ -110,8 +136,8 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
         ) : null}
         {mode === "create" && legal ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
           {legal.kind === "development-test" ? <p role="note" style={{ margin: 0, color: "#fcd34d" }}>Development test only. These are unapproved drafts; your acknowledgment is not binding acceptance of final legal documents.</p> : null}
-          <label><input type="checkbox" name="acceptTerms" required /> {legal.kind === "development-test" ? "I have reviewed the draft " : "I have read and agree to the "}<a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
-          <label><input type="checkbox" name="acknowledgePrivacy" required /> I acknowledge that I have read the {legal.kind === "development-test" ? "draft " : ""}<a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
+          <label><input type="checkbox" name="acceptTerms" autoComplete="off" required /> {legal.kind === "development-test" ? "I have reviewed the draft " : "I have read and agree to the "}<a href={legal.termsUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Terms and Conditions</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
+          <label><input type="checkbox" name="acknowledgePrivacy" autoComplete="off" required /> I acknowledge that I have read the {legal.kind === "development-test" ? "draft " : ""}<a href={legal.privacyUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#91c8ff" }}>Privacy Policy</a>{legal.kind === "development-test" ? " for Development testing." : "."}</label>
         </div> : null}
         {registrationClosed ? <div style={{ display: "grid", gap: 10, color: "#dbeafe", fontSize: 13 }}>
           <label><input type="checkbox" /> Terms and Conditions acceptance</label>
@@ -145,7 +171,7 @@ export default function AuthForm({ mode, linkError = false, next, legal, embedde
       </form>
 
       {embedded ? <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", fontSize: "13px" }}>
-        {mode === "forgot-password" ? <button type="button" className={styles.textAction} onClick={() => onModeChange?.("sign-in")}>Back to Log In</button> : null}
+        {mode === "forgot-password" ? <button type="button" disabled={pending} className={styles.textAction} onClick={() => onModeChange?.("sign-in")}>Back to Log In</button> : null}
         {registrationClosed ? <Link href="/#request-access" style={{ color: "#91c8ff" }}>Request Beta Access</Link> : null}
       </div> : <nav aria-label="Account options" style={{ display: "flex", flexWrap: "wrap", gap: "14px", fontSize: "13px" }}>
         {registrationClosed ? <Link href="/#request-access" style={{ color: "#91c8ff" }}>Request Beta Access</Link> : null}
