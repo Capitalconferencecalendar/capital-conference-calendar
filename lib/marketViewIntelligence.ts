@@ -1865,7 +1865,7 @@ function buildMonthOverMonth(events: ScoredEvent[], clusterAlerts: ClusterAlert[
     organizerMomentum,
     metroMomentum,
     forwardPipeline,
-    caveat: "Month-over-month figures reflect currently tracked Capital Conference Calendar activity, not a complete measure of total market demand.",
+    caveat: "Month-over-month figures reflect currently tracked Capital Conference Database activity, not a complete measure of total market demand.",
   };
 }
 
@@ -2239,7 +2239,7 @@ export function buildMarketViewIntelligence(
         averageDealAccessScore,
         topDealAccessEvents: events.slice().sort((a, b) => issuerAccessUseCaseScore(b) - issuerAccessUseCaseScore(a) || eventSort(a, b)).slice(0, 10).map(mapTopDealEvent),
         interpretation: {
-          headline: `Capital Conference Calendar is tracking ${issuerAccessCount} issuer-access events, ${structuredAccessCount} structured-access events, and ${dealMakingCount} deal-making / partnering events across the current conference universe.`,
+          headline: `Capital Conference Database is tracking ${issuerAccessCount} issuer-access events, ${structuredAccessCount} structured-access events, and ${dealMakingCount} deal-making / partnering events across the current conference universe.`,
           readThrough: `The highest-value access layer is concentrated in events with ${oneOnOneCount} 1x1 meeting signals, ${companyPresentationCount} company-presentation signals, and ${mixedParticipationCount} mixed-participation classifications. These conferences are most likely to support issuer diligence, institutional coverage, and capital formation activity.`,
           caveat: noIssuerParticipationCount
             ? `${noIssuerParticipationCount} events are explicitly classified as no issuer participation, so market coverage and sponsor visibility should be separated from direct capital access.`

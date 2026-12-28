@@ -230,7 +230,7 @@ function Step5Visual() {
 function Step6Visual() {
   return frame(
     <div style={{ display: "grid", gap: "12px" }}>
-      <div style={{ color: "#ffffff", fontSize: "16px", fontWeight: 900 }}>Capital Conference Calendar</div>
+      <div style={{ color: "#ffffff", fontSize: "16px", fontWeight: 900 }}>Capital Conference Database</div>
       <div style={{ display: "grid", gap: "8px" }}>
         <div style={{ color: "#8fa8c3", fontSize: "12px" }}>Calendar name</div>
         <div style={{ borderRadius: "12px", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(107,157,210,0.16)", color: "#dbeafe", fontSize: "13px" }}>
@@ -258,7 +258,7 @@ export default async function GoogleCalendarHelpPage(props: {
       platformLabel="Google Calendar Setup"
       accent="#3b82f6"
       headline="Sync your conference view to your calendar."
-      subheadline="Create a live conference feed from your Capital Conference Calendar filtered view and subscribe to it in Google Calendar."
+      subheadline="Create a live conference feed from your Capital Conference Database filtered view and subscribe to it in Google Calendar."
       supportingCopy="When events are added, reviewed, or reclassified in the matching view, your subscribed calendar can update automatically after Google refreshes the feed."
       chips={["One-time setup", "Live ICS feed", "Google / Apple / Outlook", "Remove anytime"]}
       heroPreview={<HeroGooglePreview />}

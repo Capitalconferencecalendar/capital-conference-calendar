@@ -19,7 +19,7 @@ export default function AccountShell({ children, complete, tickerEvents }: {
   const entry = entryPaths.has(usePathname());
   return (
     <AppShell active="account" simpleAuthHeader={entry || !complete} hideHeader={entry} tickerEvents={tickerEvents}>
-      <div className={styles.frame}>{children}</div>
+      <div className={!entry && complete ? styles.accountFrame : styles.frame}>{children}</div>
     </AppShell>
   );
 }

@@ -111,7 +111,7 @@ export default function SubscribePage() {
             <div style={{ textAlign: "center" }}>
               <h2 style={{ margin: "0 0 8px 0", fontSize: "30px", color: "#0f172a" }}>Subscription Confirmed</h2>
               <p style={{ margin: 0, fontSize: "15px", color: "#475569", lineHeight: 1.6 }}>
-                You’ll begin receiving the weekly Capital Conference Calendar briefing shortly.
+                You’ll begin receiving the weekly Capital Conference Database briefing shortly.
               </p>
             </div>
           ) : (
@@ -150,7 +150,7 @@ export default function SubscribePage() {
         <section style={{ border: "1px solid #d7dde5", borderRadius: "14px", backgroundColor: "#ffffff", padding: "16px", boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)" }}>
           <h2 style={{ margin: "0 0 8px 0", fontSize: "28px", color: "#0f172a" }}>Sample Weekly Briefing</h2>
           <div style={{ border: "1px solid #dbe4ee", borderRadius: "10px", backgroundColor: "#fbfdff", padding: "12px", display: "grid", gap: "8px" }}>
-            <div style={{ fontSize: "12px", fontWeight: 800, color: "#0f3d75", textTransform: "uppercase", letterSpacing: "0.06em" }}>Capital Conference Calendar Weekly Briefing</div>
+            <div style={{ fontSize: "12px", fontWeight: 800, color: "#0f3d75", textTransform: "uppercase", letterSpacing: "0.06em" }}>Capital Conference Database Weekly Briefing</div>
             <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", backgroundColor: "#ffffff", padding: "10px" }}>
               <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a", marginBottom: "6px" }}>Upcoming Conferences</div>
               <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>

@@ -17,7 +17,7 @@ export function buildSelectedEventsMailto<T extends ShareEvent>(events: T[], get
     `  Event URL: ${getEventUrl(event) || "Not available"}`,
   ].join("\n")).join("\n\n");
   const intro = [
-    "This list is provided by Capital Conference Calendar (https://capitalconferencedatabase.com).",
+    "This list is provided by Capital Conference Database (https://capitalconferencedatabase.com).",
     "",
     "Track conference density, active cities, event clusters, and participation trends across the market calendar and convert filtered conference views into continuously updating calendar subscriptions.",
     "",

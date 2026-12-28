@@ -53,14 +53,14 @@ export default async function AboutPage() {
         >
           <div>
             <h1 style={{ margin: "0 0 10px 0", fontSize: "42px", lineHeight: 1.05, color: "#0f172a" }}>
-              Capital Conference Calendar
+              Capital Conference Database
             </h1>
             <p style={{ margin: "0 0 10px 0", fontSize: "18px", lineHeight: 1.55, color: "#334155" }}>
               A centralized intelligence platform for capital markets conferences,
               investor events, and market activity across North America.
             </p>
             <p style={{ margin: 0, fontSize: "15px", lineHeight: 1.65, color: "#475569" }}>
-              Capital Conference Calendar helps investors, public companies,
+              Capital Conference Database helps investors, public companies,
               investor relations professionals, and capital markets teams monitor
               upcoming conferences, track market activity, and maintain live
               conference calendars.
@@ -106,7 +106,7 @@ export default async function AboutPage() {
         <section style={{ border: "1px solid #d7dde5", borderRadius: "14px", backgroundColor: "#ffffff", padding: "16px", boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)" }}>
           <h2 style={{ margin: "0 0 8px 0", fontSize: "28px", color: "#0f172a" }}>Built for Capital Markets Workflows</h2>
           <p style={{ margin: "0 0 12px 0", fontSize: "15px", color: "#475569", lineHeight: 1.65 }}>
-            Capital Conference Calendar was designed to simplify conference
+            Capital Conference Database was designed to simplify conference
             discovery and market tracking across the fragmented capital markets
             event ecosystem. The platform aggregates conference information from
             public sources and organizes it into structured, searchable market intelligence.
@@ -153,7 +153,7 @@ export default async function AboutPage() {
         <section style={{ border: "1px solid #d7dde5", borderRadius: "14px", backgroundColor: "#ffffff", padding: "16px", boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)" }}>
           <h2 style={{ margin: "0 0 8px 0", fontSize: "28px", color: "#0f172a" }}>Conference Coverage</h2>
           <p style={{ margin: "0 0 10px 0", fontSize: "15px", color: "#475569", lineHeight: 1.6 }}>
-            Capital Conference Calendar tracks:
+            Capital Conference Database tracks:
           </p>
           <div className="ccc-about-alt" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
             <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "6px" }}>

@@ -9,6 +9,8 @@ import { accountsEnabled } from "../../lib/accountsVisibility";
 import { getVerifiedWorkspaceUser, invalidateWorkspaceAuth, subscribeWorkspaceFocus } from "../../lib/supabase/workspaceRefresh";
 import { trackWebsiteActivity } from "../../lib/websiteActivityClient";
 import PlatformFeedback from "./PlatformFeedback";
+import AccountMonogram from "./AccountMonogram";
+import { profileInitials } from "../../lib/profileInitials";
 
 type HeaderProps = {
   active?: "dashboard" | "events" | "feeds" | "submit" | "help" | "about" | "contact" | "legal" | "subscribe" | "account";
@@ -195,7 +197,7 @@ export default function Header({
   const [accountState, setAccountState] = useState<"loading" | "authenticated" | "anonymous">(
     () => getSupabaseConfig() ? "loading" : "anonymous"
   );
-  const [accountInitials, setAccountInitials] = useState("AC");
+  const [accountInitials, setAccountInitials] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
 
@@ -208,21 +210,20 @@ export default function Header({
     const refresh = () => {
       const current = ++version;
       void getVerifiedWorkspaceUser(supabase).then(async ({ user, error }) => {
-        if (mounted && current === version) {
-          verifiedUserId = !error && user?.id ? user.id : null;
-          setAccountState(verifiedUserId ? "authenticated" : "anonymous");
-          if (!verifiedUserId) setAccountInitials("AC");
+        if (!mounted || current !== version) return;
+        if (error || !user?.id) {
+          verifiedUserId = null;
+          setAccountState("anonymous");
+          setAccountInitials(null);
+          return;
         }
-        if (user?.id && !error) {
-          const { data: profile } = await supabase.from("profiles")
-            .select("first_name,last_name,display_name").eq("user_id", user.id).maybeSingle();
-          if (mounted && current === version) {
-            const names = [profile?.first_name, profile?.last_name].filter(Boolean) as string[];
-            const parts = names.length ? names : (profile?.display_name || "").trim().split(/\s+/).filter(Boolean);
-            setAccountInitials(parts.length >= 2
-              ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-              : "AC");
-          }
+        if (verifiedUserId !== user.id) setAccountState("loading");
+        verifiedUserId = user.id;
+        const { data: profile } = await supabase.from("profiles")
+          .select("first_name,last_name").eq("user_id", user.id).maybeSingle();
+        if (mounted && current === version) {
+          setAccountInitials(profileInitials(profile));
+          setAccountState("authenticated");
         }
       });
     };
@@ -233,9 +234,11 @@ export default function Header({
         version += 1;
         verifiedUserId = null;
         setAccountState("anonymous");
-        setAccountInitials("AC");
+        setAccountInitials(null);
       } else if (event === "SIGNED_IN" && verifiedUserId !== (session?.user.id || null)) {
         invalidateWorkspaceAuth();
+        version += 1;
+        setAccountState("loading");
         window.setTimeout(refresh, 0);
       } else if (event === "TOKEN_REFRESHED") {
         invalidateWorkspaceAuth();
@@ -243,8 +246,10 @@ export default function Header({
       }
     });
     const unsubscribeFocus = subscribeWorkspaceFocus(refresh);
+    window.addEventListener("ccc:profile-saved", refresh);
     return () => {
       mounted = false;
+      window.removeEventListener("ccc:profile-saved", refresh);
       subscription.unsubscribe();
       unsubscribeFocus();
     };
@@ -272,7 +277,7 @@ export default function Header({
   const isMarketViewActive = workspaceMode === "marketview";
   const isMyViewActive = workspaceMode === "myview";
   const accountHref = accountState === "anonymous" ? "/account/sign-in" : "/account";
-  const accountLabel = accountState === "authenticated" ? accountInitials : "Log In";
+  const accountLabel = accountState === "anonymous" ? "Log In" : "My Account";
   const feedbackSection = workspaceMode === "discovery" ? "discovery"
     : workspaceMode === "marketview" ? "market_intel"
       : workspaceMode === "myview" ? "workspace" : null;
@@ -315,8 +320,8 @@ export default function Header({
             gap: "10px",
             textDecoration: "none",
             color: "#0f172a",
-            width: compactNav ? "auto" : "100%",
-            minWidth: compactNav ? "180px" : "206px",
+            width: "100%",
+            minWidth: compactNav ? 0 : "206px",
             gridArea: "logo",
             justifySelf: compactNav ? "start" : "start",
             position: "relative",
@@ -327,7 +332,7 @@ export default function Header({
         >
           <img
             src="/nav-database-logo.png"
-            alt="Capital Conference Calendar"
+            alt="Capital Conference Database"
             loading="eager"
             decoding="sync"
             style={{
@@ -335,7 +340,8 @@ export default function Header({
               width: "auto",
               objectFit: "contain",
               display: "block",
-              maxWidth: "100%",
+              maxWidth: compactNav ? "50%" : "100%",
+              objectPosition: "left center",
               transform: "scale(2)",
               transformOrigin: "left center",
               visibility: "visible",
@@ -548,6 +554,8 @@ export default function Header({
                     left: 0,
                     top: "58px",
                     width: "190px",
+                    maxHeight: "calc(100dvh - 114px)",
+                    overflowY: "auto",
                     borderRadius: "8px",
                     border: "1px solid rgba(147,197,253,0.28)",
                     background: "linear-gradient(180deg, rgba(8,30,53,0.96), rgba(6,22,40,0.98))",
@@ -571,13 +579,18 @@ export default function Header({
                     { href: "/submit", label: "Submit", icon: "submit" as const, active: active === "submit" },
                     { href: "/legal", label: "Legal", icon: "legal" as const, active: active === "legal" },
                     { href: "/subscribe", label: "Subscribe", icon: "subscribe" as const, active: active === "subscribe" },
-                  ].map((item) => (
+                  ].map((item) => item.href === "/account" && accountState === "loading" ? (
+                    <AccountMonogram key={item.href} size="mobile" initials={null} />
+                  ) : (
                     <Link
-                      key={item.label}
+                      key={item.href}
                       href={item.href}
+                      aria-label={item.label}
+                      aria-current={item.active ? "page" : undefined}
+                      className="ccc-menu-link"
                       onClick={() => setMenuOpen(false)}
                       style={{
-                        height: "38px",
+                        height: "44px",
                         borderRadius: "6px",
                         border: item.active ? "1px solid rgba(147,197,253,0.6)" : "1px solid rgba(147,197,253,0.2)",
                         background: item.active ? "rgba(37,99,235,0.28)" : "rgba(8,24,44,0.55)",
@@ -593,7 +606,7 @@ export default function Header({
                     >
                       {"icon" in item && item.icon ? <NavIcon name={item.icon} /> : null}
                       {item.href === "/account" && accountState === "authenticated"
-                        ? <span className="ccc-account-monogram ccc-account-monogram--menu" aria-hidden="true">{accountInitials}</span>
+                        ? <AccountMonogram initials={accountInitials} size="mobile" />
                         : item.label}
                     </Link>
                   ))}
@@ -640,9 +653,14 @@ export default function Header({
                 compact={false}
               />
               {feedbackSection && accountState === "authenticated" ? <PlatformFeedback section={feedbackSection} /> : null}
-              {accountsNavigationEnabled ? accountState === "authenticated" ? (
-                <Link href="/account" className="ccc-account-monogram" aria-label="Account" title="Account">{accountInitials}</Link>
-              ) : <TopNavLink href={accountHref} label="Log In" isActive={active === "account"} /> : null}
+              {accountsNavigationEnabled && (accountState === "loading" ? (
+                <AccountMonogram initials={null} />
+              ) : accountState === "authenticated" ? (
+                <Link href="/account" className="ccc-account-link" aria-label="My Account" title="My Account"
+                  aria-current={active === "account" ? "page" : undefined}>
+                  <AccountMonogram initials={accountInitials} />
+                </Link>
+              ) : <TopNavLink href={accountHref} label="Log In" isActive={active === "account"} />)}
             </>
           )}
         </div>

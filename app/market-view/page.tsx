@@ -4,7 +4,7 @@ import MarketViewClient from "./MarketViewClient";
 import { getDiscoveryPage } from "../../lib/discoveryDataset";
 
 export const metadata: Metadata = {
-  title: "Market Intel | Capital Conference Calendar",
+  title: "Market Intel | Capital Conference Database",
 };
 
 export default async function MarketViewPage() {

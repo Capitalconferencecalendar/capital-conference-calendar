@@ -1,3 +1,15 @@
+.accountFrame {
+  max-width: 1240px;
+  margin: 12px auto 36px;
+  padding-inline: 14px;
+}
+@media (max-width: 1023px) {
+  .accountFrame { margin-top: 52px; padding-inline: 2px; }
+}
+@media (max-width: 620px) {
+  .accountFrame { padding-inline: 4px; }
+}
+
 .frame {
   width: min(100% - 32px, 480px);
   margin: 32px auto 64px;

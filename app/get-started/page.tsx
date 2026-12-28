@@ -4,7 +4,7 @@ import DiscoveryClient from "../discovery/DiscoveryClient";
 import type { DiscoveryAggregateStats, DiscoveryFilterOptions } from "../../lib/discoveryDataset";
 
 export const metadata: Metadata = {
-  title: "Get Started | Capital Conference Calendar",
+  title: "Get Started | Capital Conference Database",
 };
 
 const emptyFilterOptions: DiscoveryFilterOptions = {

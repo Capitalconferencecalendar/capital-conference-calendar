@@ -1324,7 +1324,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
               <div className="v3-eyebrow">Market Intel</div>
               <h1>Capital Markets Conference Intelligence</h1>
               <p className="v3-hero-primary">A forward-looking view of where issuer access, investor concentration, industry activity, and market attention are building across the conference landscape.</p>
-              <p className="v3-hero-body">Capital Conference Calendar transforms conference records into market-intelligence signals for investor relations, business development, bankers, and capital markets teams. Instead of only showing what events exist, Market Intel helps surface where attention is concentrating, where activity is clustering, and where the strongest market signals are emerging.</p>
+              <p className="v3-hero-body">Capital Conference Database transforms conference records into market-intelligence signals for investor relations, business development, bankers, and capital markets teams. Instead of only showing what events exist, Market Intel helps surface where attention is concentrating, where activity is clustering, and where the strongest market signals are emerging.</p>
             </div>
           </section>
 

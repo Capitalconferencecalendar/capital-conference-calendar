@@ -232,11 +232,11 @@ export default function LandingPageClient({ registrationOpen = false }: { regist
           gap: "18px",
         }}
       >
-        <a href="/" aria-label="Capital Conference Calendar home" style={{ display: "inline-flex", alignItems: "center" }}>
+        <a href="/" aria-label="Capital Conference Database home" style={{ display: "inline-flex", alignItems: "center" }}>
           <img
             className="landing-brand-logo"
             src="/landing-database-logo-white.png"
-            alt="Capital Conference Calendar"
+            alt="Capital Conference Database"
             style={{ height: "126px", width: "auto", display: "block", objectFit: "contain", filter: "drop-shadow(0 10px 22px rgba(0,0,0,0.24))" }}
           />
         </a>
@@ -289,7 +289,7 @@ export default function LandingPageClient({ registrationOpen = false }: { regist
               fontWeight: 400,
             }}
           >
-            Capital Conference Calendar is running a private beta for select market participants across investor relations, banking, public and private company leadership, conference organization, and capital markets services. The platform turns capital markets conferences into a cohesive intelligence layer — helping decision-makers plan coverage, identify early market signals, understand where attention is building, and make better decisions around relationships, capital access, and investment strategy.
+            Capital Conference Database is running a private beta for select market participants across investor relations, banking, public and private company leadership, conference organization, and capital markets services. The platform turns capital markets conferences into a cohesive intelligence layer — helping decision-makers plan coverage, identify early market signals, understand where attention is building, and make better decisions around relationships, capital access, and investment strategy.
           </p>
           <div style={{ display: "grid", gap: "10px", justifyItems: "start" }}>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -542,7 +542,7 @@ export default function LandingPageClient({ registrationOpen = false }: { regist
               }}
             >
               <div style={{ color: "#ffffff", fontSize: "22px", fontWeight: 950, marginBottom: "10px" }}>
-                Thank you for your interest in Capital Conference Calendar.
+                Thank you for your interest in Capital Conference Database.
               </div>
               <p style={{ margin: 0, color: "#bbf7d0", fontSize: "15px", lineHeight: 1.55 }}>
                 We&apos;ll review your request and reach out if we think there is a good fit for beta testing.
@@ -615,7 +615,7 @@ export default function LandingPageClient({ registrationOpen = false }: { regist
             fontSize: "13px",
           }}
         >
-          <strong style={{ color: "#dbeafe" }}>Capital Conference Calendar</strong>
+          <strong style={{ color: "#dbeafe" }}>Capital Conference Database</strong>
           <a href={registrationOpen ? "/account/create" : "#request-access"} style={footerLinkStyle}>{registrationOpen ? "Create Account" : "Request Beta Access"}</a>
         </div>
       </footer>

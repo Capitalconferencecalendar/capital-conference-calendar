@@ -62,7 +62,7 @@ function HeroApplePreview() {
           <div style={{ display: "grid", gridTemplateColumns: "78px 1fr", gap: "10px", alignItems: "center" }}>
             <div style={{ borderRadius: "16px", minHeight: "86px", background: "linear-gradient(180deg, #ef4444, #991b1b)", color: "#ffffff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: "22px" }}>17</div>
             <div style={{ display: "grid", gap: "6px" }}>
-              <div style={{ color: "#dbeafe", fontSize: "14px", fontWeight: 800 }}>Capital Conference Calendar</div>
+              <div style={{ color: "#dbeafe", fontSize: "14px", fontWeight: 800 }}>Capital Conference Database</div>
               <div style={{ color: "#8fa8c3", fontSize: "12px" }}>Refreshes on Apple’s subscription schedule.</div>
             </div>
           </div>
@@ -183,7 +183,7 @@ function Step7Visual() {
     <div style={{ display: "grid", gridTemplateColumns: "78px 1fr", gap: "12px", alignItems: "center" }}>
       <div style={{ borderRadius: "16px", minHeight: "88px", background: "linear-gradient(180deg, #ef4444, #991b1b)", color: "#ffffff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: "22px" }}>17</div>
       <div style={{ display: "grid", gap: "6px" }}>
-        <div style={{ color: "#ffffff", fontSize: "16px", fontWeight: 900 }}>Capital Conference Calendar</div>
+        <div style={{ color: "#ffffff", fontSize: "16px", fontWeight: 900 }}>Capital Conference Database</div>
         <div style={{ color: "#c8d8ec", fontSize: "13px" }}>Your live conference feed now appears in Apple Calendar and continues following the filtered view you created.</div>
       </div>
     </div>,
@@ -203,7 +203,7 @@ export default async function AppleCalendarHelpPage(props: {
       platformLabel="Apple Calendar Setup"
       accent="#8b5cf6"
       headline="Sync your conference view to your calendar."
-      subheadline="Create a live conference feed from your Capital Conference Calendar filtered view and subscribe to it in Apple Calendar."
+      subheadline="Create a live conference feed from your Capital Conference Database filtered view and subscribe to it in Apple Calendar."
       supportingCopy="Subscribed feeds can update as matching events are added, reviewed, or reclassified. Apple Calendar refresh timing depends on the frequency you choose during setup."
       chips={["One-time setup", "Live ICS feed", "Google / Apple / Outlook", "Remove anytime"]}
       heroPreview={<HeroApplePreview />}

@@ -3441,7 +3441,7 @@ useEffect(() => {
       .join("\n\n");
 
     const intro = [
-      "This list is provided by Capital Conference Calendar (https://capitalconferencecalendar.com).",
+      "This list is provided by Capital Conference Database (https://capitalconferencecalendar.com).",
       "",
       "Track conference density, active cities, event clusters, and participation trends across the market calendar and convert filtered conference views into continuously updating calendar subscriptions.",
       "",
@@ -4160,7 +4160,7 @@ useEffect(() => {
                 </div>
               </div>
               <div style={{ fontSize: "17px", lineHeight: 1.45, fontWeight: 500, color: "#415d7d", maxWidth: "700px" }}>
-                Capital Conference Calendar helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filter sets, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
+                Capital Conference Database helps investors, issuers, sponsors, advisors, and service providers discover relevant capital markets events, save filter sets, build shareable conference lists, and identify high-density activity windows before planning outreach, travel, sponsorship, or meetings.
               </div>
               <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
                 <button
@@ -4225,7 +4225,7 @@ useEffect(() => {
             >
               <img
                 src="/onboarding/get-started-hero-reference.png"
-                alt="Capital Conference Calendar workspace preview"
+                alt="Capital Conference Database workspace preview"
                 style={{ display: "block", width: "100%", height: "auto" }}
               />
             </div>
@@ -4681,7 +4681,7 @@ useEffect(() => {
                   Submit a conference for review.
                 </div>
                 <div style={{ color: "#d9e8fb", fontSize: "19px", lineHeight: 1.4, fontWeight: 650, maxWidth: "760px", marginTop: "14px" }}>
-                  Share a capital markets conference, investor event, roadshow, or industry gathering for potential inclusion in Capital Conference Calendar.
+                  Share a capital markets conference, investor event, roadshow, or industry gathering for potential inclusion in Capital Conference Database.
                 </div>
                 <div style={{ color: "#a9bfd8", fontSize: "15px", lineHeight: 1.5, maxWidth: "760px", marginTop: "12px" }}>
                   Every submission is reviewed before it is added to the index. Qualified events may appear in Discovery, Market Intel, live calendar feeds, saved filter sets, and conference intelligence signals.
@@ -5079,7 +5079,7 @@ useEffect(() => {
             >
               <div style={{ color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>Reviewed before inclusion</div>
               <div style={{ color: "#c8d8ec", fontSize: "14.5px", lineHeight: 1.45, maxWidth: "980px" }}>
-                Capital Conference Calendar is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market Intel.
+                Capital Conference Database is a curated conference index. Submissions are reviewed for fit, accuracy, and classification before they are added to the database, calendar feeds, or Market Intel.
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 {["URL-first submission", "Reviewed by CCC", "Coverage expanding"].map((badge) => (
@@ -5143,14 +5143,14 @@ useEffect(() => {
                   }}
                 >
                   {dashboardMode === "contact"
-                    ? "Contact Capital Conference Calendar"
+                    ? "Contact Capital Conference Database"
                     : dashboardMode === "subscribe"
                       ? "Subscribe to Conference Updates"
-                      : "Capital Conference Calendar"}
+                      : "Capital Conference Database"}
                 </div>
                 <div style={{ color: "rgba(220,230,255,.88)", marginTop: "8px", fontSize: "16px", lineHeight: 1.38, maxWidth: "700px" }}>
                   {dashboardMode === "contact"
-                    ? "Connect with the Capital Conference Calendar team for platform support, conference submissions, data questions, workflow assistance, and partnership inquiries."
+                    ? "Connect with the Capital Conference Database team for platform support, conference submissions, data questions, workflow assistance, and partnership inquiries."
                     : dashboardMode === "subscribe"
                       ? "Receive curated updates on upcoming capital markets conferences, investor events, active market weeks, and new conference coverage."
                       : "A live intelligence workspace for capital markets conferences, investor events, and market activity across North America."}
@@ -5492,7 +5492,7 @@ useEffect(() => {
                   Legal & Information Disclaimer
                 </div>
                 <div style={{ color: "rgba(220,230,255,.88)", marginTop: "8px", fontSize: "16px", lineHeight: 1.38, maxWidth: "720px" }}>
-                  Capital Conference Calendar aggregates conference information from public and third-party sources. Users should independently verify all conference details directly with event organizers before making travel, lodging, registration, or business decisions.
+                  Capital Conference Database aggregates conference information from public and third-party sources. Users should independently verify all conference details directly with event organizers before making travel, lodging, registration, or business decisions.
                 </div>
                 <div style={{ color: "rgba(170,190,225,.82)", marginTop: "6px", fontSize: "14px", lineHeight: 1.42, maxWidth: "720px" }}>
                   Conference schedules, locations, speakers, and registration details can change without notice.
@@ -5602,27 +5602,27 @@ useEffect(() => {
                   {
                     title: "Information Sources",
                     body:
-                      "Conference information displayed on Capital Conference Calendar may be collected from public conference websites, organizer announcements, press releases, public filings, marketing materials, third-party sources, and community submissions. While we attempt to maintain accurate and current information, conference details may change, become outdated, or contain errors.",
+                      "Conference information displayed on Capital Conference Database may be collected from public conference websites, organizer announcements, press releases, public filings, marketing materials, third-party sources, and community submissions. While we attempt to maintain accurate and current information, conference details may change, become outdated, or contain errors.",
                   },
                   {
                     title: "No Guarantee of Accuracy",
                     body:
-                      "Capital Conference Calendar makes no representations or warranties regarding event accuracy, event timing, conference availability, registration status, speaker participation, venue information, livestream availability, sponsorship participation, or meeting access. Users assume full responsibility for independently verifying all conference information before taking action.",
+                      "Capital Conference Database makes no representations or warranties regarding event accuracy, event timing, conference availability, registration status, speaker participation, venue information, livestream availability, sponsorship participation, or meeting access. Users assume full responsibility for independently verifying all conference information before taking action.",
                   },
                   {
                     title: "No Financial Advice",
                     body:
-                      "Capital Conference Calendar does not provide investment advice, securities recommendations, financial analysis, trading guidance, or investment solicitation. Conference listings do not imply endorsement, recommendation, or evaluation of any company, organizer, investment opportunity, or security.",
+                      "Capital Conference Database does not provide investment advice, securities recommendations, financial analysis, trading guidance, or investment solicitation. Conference listings do not imply endorsement, recommendation, or evaluation of any company, organizer, investment opportunity, or security.",
                   },
                   {
                     title: "Third-Party Websites",
                     body:
-                      "The platform may contain links to third-party conference websites and external resources. Capital Conference Calendar is not responsible for third-party content, registration systems, payment processing, website availability, external privacy practices, or event organizer conduct.",
+                      "The platform may contain links to third-party conference websites and external resources. Capital Conference Database is not responsible for third-party content, registration systems, payment processing, website availability, external privacy practices, or event organizer conduct.",
                   },
                   {
                     title: "Limitation of Liability",
                     body:
-                      "To the maximum extent permitted by law, Capital Conference Calendar shall not be liable for travel expenses, hotel expenses, registration fees, business interruption, missed meetings, lost opportunities, scheduling conflicts, event cancellations, event modifications, or reliance on displayed information. Use of the platform is at the user’s own discretion and risk.",
+                      "To the maximum extent permitted by law, Capital Conference Database shall not be liable for travel expenses, hotel expenses, registration fees, business interruption, missed meetings, lost opportunities, scheduling conflicts, event cancellations, event modifications, or reliance on displayed information. Use of the platform is at the user’s own discretion and risk.",
                   },
                 ].map((section) => (
                   <div key={section.title} style={{ padding: "12px 14px", borderRadius: "16px", background: "rgba(8,22,48,.68)", border: "1px solid rgba(120,160,255,.14)" }}>
@@ -6238,7 +6238,7 @@ useEffect(() => {
                             Real-time intelligence on issuer access, investor concentration, sector activity, organizer supply, and conference seasonality.
                           </div>
                           <div style={{ color: "#d9e8fb", fontSize: "12px", lineHeight: 1.38, maxWidth: "820px", borderLeft: "2px solid rgba(94,234,212,0.58)", paddingLeft: "10px" }}>
-                            Capital Conference Calendar is tracking {landscape.totalEvents} conferences across {landscape.organizersCount} organizers and {landscape.citiesCount} cities. We are in the {currentPeriodLabel} planning period, while the calendar builds toward a peak week of {peakWeekLabel} in {peakSeasonLabel}. {peakSeasonSentence}
+                            Capital Conference Database is tracking {landscape.totalEvents} conferences across {landscape.organizersCount} organizers and {landscape.citiesCount} cities. We are in the {currentPeriodLabel} planning period, while the calendar builds toward a peak week of {peakWeekLabel} in {peakSeasonLabel}. {peakSeasonSentence}
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: "7px", color: "#c7d8ee", fontSize: "10.5px" }}>
                             <span style={{ width: "6px", height: "6px", borderRadius: "999px", background: "#5eead4", boxShadow: "0 0 10px rgba(94,234,212,0.5)", flex: "0 0 auto" }} />

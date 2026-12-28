@@ -116,17 +116,16 @@ export default function AppShell({
             gap: "22px",
           }}
         >
-          <div
+          <div className="ccc-footer-columns"
             style={{
               display: "grid",
-              gridTemplateColumns: "minmax(240px, 1.25fr) repeat(3, minmax(150px, 0.8fr))",
               gap: "20px",
               alignItems: "start",
             }}
           >
             <div style={{ display: "grid", gap: "10px" }}>
               <div style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a" }}>
-                Capital Conference Calendar
+                Capital Conference Database
               </div>
               <div style={{ fontSize: "14px", lineHeight: 1.6, color: "#475569", maxWidth: "320px" }}>
                 Discover conferences, investors, organizers, and market events.
@@ -219,7 +218,7 @@ export default function AppShell({
               Get new conferences and updates delivered to your inbox through the existing weekly briefing.
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700 }}>
-              © 2026 Capital Conference Calendar
+              © 2026 Capital Conference Database
             </div>
           </div>
         </div>

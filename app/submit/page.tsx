@@ -58,7 +58,7 @@ export default function SubmitConferencePage() {
 
       setStatus("success");
       setMessage(
-        "Thank you for helping expand Capital Conference Calendar coverage. Our team will review the conference and add qualifying events to the database."
+        "Thank you for helping expand Capital Conference Database coverage. Our team will review the conference and add qualifying events to the database."
       );
       setUrl("");
       setConferenceName("");

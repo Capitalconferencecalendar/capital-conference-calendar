@@ -176,7 +176,7 @@ export async function updateProfessionalProfile(_previous: AuthResult, formData:
     first_name: details.firstName, last_name: details.lastName,
     display_name: `${details.firstName} ${details.lastName}`,
     company: details.company, title: details.title, linkedin_url: details.linkedinUrl,
-  }).eq("user_id", data.user.id);
+  }).eq("user_id", data.user.id).select("user_id").single();
   if (writeError) return { error: "Your profile could not be saved.", success: "" };
   revalidatePath("/account");
   if (formData.get("onboarding") === "true") {

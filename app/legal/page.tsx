@@ -57,7 +57,7 @@ export default async function LegalPage() {
             Legal & Information Disclaimer
           </h1>
           <p style={{ margin: "0 0 12px 0", fontSize: "16px", color: "#475569", lineHeight: 1.65, maxWidth: "980px" }}>
-            Capital Conference Calendar aggregates conference information from
+            Capital Conference Database aggregates conference information from
             public and third-party sources. Users should independently verify all
             conference details directly with event organizers before making
             travel, lodging, registration, or business decisions.
@@ -101,14 +101,14 @@ export default async function LegalPage() {
                 directly through the official conference website or organizer.
               </p>
               <p style={{ margin: 0, fontSize: "15px", color: "#92400e", lineHeight: 1.65 }}>
-                Capital Conference Calendar is an informational aggregation
+                Capital Conference Database is an informational aggregation
                 platform and does not guarantee the accuracy, completeness, or
                 timeliness of event information.
               </p>
             </section>
 
             <LegalSection id="sources" title="Information Sources">
-              Conference information displayed on Capital Conference Calendar may
+              Conference information displayed on Capital Conference Database may
               be collected from public conference websites, organizer
               announcements, press releases, public filings, marketing materials,
               third-party sources, and community submissions. While we attempt to
@@ -117,7 +117,7 @@ export default async function LegalPage() {
             </LegalSection>
 
             <LegalSection id="accuracy" title="No Guarantee of Accuracy">
-              Capital Conference Calendar makes no representations or warranties
+              Capital Conference Database makes no representations or warranties
               regarding event accuracy, event timing, conference availability,
               registration status, speaker participation, venue information,
               livestream availability, sponsorship participation, or meeting
@@ -126,7 +126,7 @@ export default async function LegalPage() {
             </LegalSection>
 
             <LegalSection id="advice" title="No Financial Advice">
-              Capital Conference Calendar does not provide investment advice,
+              Capital Conference Database does not provide investment advice,
               securities recommendations, financial analysis, trading guidance,
               or investment solicitation. Conference listings do not imply
               endorsement, recommendation, or evaluation of any company,
@@ -135,14 +135,14 @@ export default async function LegalPage() {
 
             <LegalSection id="third-party" title="Third-Party Websites">
               The platform may contain links to third-party conference websites
-              and external resources. Capital Conference Calendar is not
+              and external resources. Capital Conference Database is not
               responsible for third-party content, registration systems, payment
               processing, website availability, external privacy practices, or
               event organizer conduct.
             </LegalSection>
 
             <LegalSection id="liability" title="Limitation of Liability">
-              To the maximum extent permitted by law, Capital Conference Calendar
+              To the maximum extent permitted by law, Capital Conference Database
               shall not be liable for travel expenses, hotel expenses,
               registration fees, business interruption, missed meetings, lost
               opportunities, scheduling conflicts, event cancellations, event

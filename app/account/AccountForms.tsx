@@ -1,16 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import styles from "./AccountPage.module.css";
 import { acceptLegalDocuments, updateProfessionalProfile } from "./actions";
 
 type Legal = { termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string };
 type Profile = { first_name: string | null; last_name: string | null; company: string | null; title: string | null; linkedin_url: string | null };
 
-const input: React.CSSProperties = {
-  width: "100%", minHeight: 42, padding: "0 11px", boxSizing: "border-box",
-  borderRadius: 6, border: "1px solid rgba(147,197,253,.32)",
-  background: "#f8fbff", color: "#0f172a", fontSize: 14,
-};
 const label: React.CSSProperties = { display: "grid", gap: 6, color: "#dbeafe", fontSize: 13, fontWeight: 650 };
 const button: React.CSSProperties = { minHeight: 42, padding: "0 16px", borderRadius: 6, border: "1px solid rgba(147,197,253,.45)", background: "#2868d9", color: "white", fontWeight: 700, cursor: "pointer" };
 
@@ -27,21 +23,54 @@ export function LegalAcceptanceForm({ legal }: { legal: Legal }) {
   </form>;
 }
 
-export function ProfessionalProfileForm({ profile, onboarding = false }: { profile: Profile; onboarding?: boolean }) {
-  const [state, action, pending] = useActionState(updateProfessionalProfile, { error: "", success: "" });
-  return <form action={action} style={{ display: "grid", gap: 14 }}>
-    {onboarding ? <input type="hidden" name="onboarding" value="true" /> : null}
-    <h2 style={{ margin: 0, color: "#fff", fontSize: 19 }}>{onboarding ? "Professional details" : "Professional profile"}</h2>
-    {onboarding ? <p style={{ margin: 0, color: "#b8cde5", fontSize: 14 }}>Complete your professional information to continue to Capital Conference Database.</p> : null}
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-      <label style={label}>First name<input style={input} name="firstName" defaultValue={profile.first_name || ""} required maxLength={120} /></label>
-      <label style={label}>Last name<input style={input} name="lastName" defaultValue={profile.last_name || ""} required maxLength={120} /></label>
+export function ProfessionalProfileForm({ profile, onboarding = false, linkedinRequired }: {
+  profile: Profile; onboarding?: boolean; linkedinRequired: boolean;
+}) {
+  const [draft, setDraft] = useState<Profile | null>(null);
+  const [edited, setEdited] = useState(false);
+  const [state, action, pending] = useActionState(async (previous: { error: string; success: string }, data: FormData) => {
+    const result = await updateProfessionalProfile(previous, data);
+    if (result.success) {
+      setDraft(null);
+      window.dispatchEvent(new Event("ccc:profile-saved"));
+    }
+    setEdited(false);
+    return result;
+  }, { error: "", success: "" });
+
+  function field(key: keyof Profile) {
+    return {
+      value: (draft ?? profile)[key] || "",
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+        setDraft({ ...(draft ?? profile), [key]: event.target.value });
+        setEdited(true);
+      },
+    };
+  }
+
+  return <form action={action} className={styles.profile}>
+    {onboarding && <>
+      <input type="hidden" name="onboarding" value="true" />
+      <h2>Professional details</h2>
+      <p>Complete your professional information to continue to Capital Conference Database.</p>
+    </>}
+    <fieldset className={styles.fields} disabled={pending}>
+      <label>First name<input name="firstName" autoComplete="given-name" {...field("first_name")} required maxLength={120} /></label>
+      <label>Last name<input name="lastName" autoComplete="family-name" {...field("last_name")} required maxLength={120} /></label>
+      <label>Company or organization<input name="company" autoComplete="organization" {...field("company")} required maxLength={120} /></label>
+      <label>Professional title<input name="title" autoComplete="organization-title" {...field("title")} required maxLength={120} /></label>
+      <label className={styles.linkedin}>LinkedIn profile URL
+        <input type="url" name="linkedinUrl" {...field("linkedin_url")} required={linkedinRequired}
+          maxLength={300} placeholder="https://www.linkedin.com/in/your-name" aria-describedby="linkedin-hint" />
+      </label>
+      <span id="linkedin-hint" className={styles.hint}>{linkedinRequired
+        ? "A professional LinkedIn profile is required when using a personal email address."
+        : "Optional for professional email addresses."}</span>
+    </fieldset>
+    <div className={styles.actions}>
+      {!edited && !pending && state.error && <span role="alert">{state.error}</span>}
+      {!edited && !pending && state.success && <span role="status" className={styles.success}>{state.success}</span>}
+      <button type="submit" disabled={pending}>{onboarding ? "Save and Continue" : "Save Changes"}</button>
     </div>
-    <label style={label}>Company or organization<input style={input} name="company" defaultValue={profile.company || ""} required maxLength={120} /></label>
-    <label style={label}>Professional title<input style={input} name="title" defaultValue={profile.title || ""} required maxLength={120} /></label>
-    <label style={label}>LinkedIn profile URL<input style={input} type="url" name="linkedinUrl" defaultValue={profile.linkedin_url || ""} maxLength={300} placeholder="https://www.linkedin.com/in/your-name" /></label>
-    {state.error ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>{state.error}</p> : null}
-    {state.success ? <p role="status" style={{ color: "#86efac", margin: 0 }}>{state.success}</p> : null}
-    <button type="submit" disabled={pending} style={button}>{onboarding ? "Save and Continue" : "Save Changes"}</button>
   </form>;
 }
