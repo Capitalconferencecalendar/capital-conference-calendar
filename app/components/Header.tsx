@@ -157,8 +157,8 @@ function WorkspaceNavButton({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: label === "Market View" ? "118px" : "108px",
-        maxWidth: label === "Market View" ? "124px" : "114px",
+        minWidth: href === "/market-view" ? "118px" : "108px",
+        maxWidth: href === "/market-view" ? "124px" : "114px",
         height: "42px",
         padding: "0 10px",
         borderRadius: "10px",
@@ -491,10 +491,10 @@ export default function Header({
             >
               <WorkspaceNavButton
                 href="/market-view"
-                label="Market View"
+                label="Market Intel"
                 isActive={isMarketViewActive}
               />
-              {accountsNavigationEnabled ? <WorkspaceNavButton href="/my-view" label="My View" isActive={isMyViewActive} /> : null}
+              {accountsNavigationEnabled ? <WorkspaceNavButton href="/my-view" label="Workspace" isActive={isMyViewActive} /> : null}
             </div>
           ) : null}
         </form>
@@ -561,9 +561,9 @@ export default function Header({
                   {[
                     { href: "/get-started", label: "Get Started", active: workspaceMode === "getstarted" },
                     { href: "/discovery", label: "Discovery", active: workspaceMode === "discovery" },
-                    { href: "/market-view", label: "Market View", active: workspaceMode === "marketview" },
+                    { href: "/market-view", label: "Market Intel", active: workspaceMode === "marketview" },
                     ...(accountsNavigationEnabled ? [
-                      { href: "/my-view", label: "My View", active: workspaceMode === "myview" },
+                      { href: "/my-view", label: "Workspace", active: workspaceMode === "myview" },
                       { href: accountHref, label: accountLabel, active: active === "account" },
                     ] : []),
                     { href: "/about", label: "About", icon: "about" as const, active: active === "about" },

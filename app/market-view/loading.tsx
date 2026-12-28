@@ -14,7 +14,7 @@ export default function MarketViewLoading() {
   return (
     <main
       aria-busy="true"
-      aria-label="Loading Market View"
+      aria-label="Loading Market Intel"
       style={{
         minHeight: "100vh",
         padding: "106px 14px 14px",
@@ -46,7 +46,7 @@ export default function MarketViewLoading() {
         </aside>
       </div>
       <div style={{ position: "fixed", top: "36px", left: 0, right: 0, height: "70px", display: "flex", alignItems: "center", padding: "0 20px", boxSizing: "border-box", background: "linear-gradient(180deg, rgba(236,244,252,0.98), rgba(216,230,245,0.98))", borderBottom: "1px solid rgba(37,99,235,0.16)", color: "#0f2744", fontSize: "16px", fontWeight: 900 }}>
-        Loading Market View
+        Loading Market Intel
       </div>
     </main>
   );

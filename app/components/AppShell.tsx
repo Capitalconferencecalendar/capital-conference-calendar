@@ -160,7 +160,7 @@ export default function AppShell({
                 links: [
                   { label: "Get Started", href: "/get-started" },
                   { label: "Discovery", href: "/discovery" },
-                  { label: "Market View", href: "/market-view" },
+                  { label: "Market Intel", href: "/market-view" },
                 ],
               },
               {

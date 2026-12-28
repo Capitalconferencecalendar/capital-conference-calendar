@@ -109,7 +109,7 @@ export default async function AboutPage() {
             Capital Conference Calendar was designed to simplify conference
             discovery and market tracking across the fragmented capital markets
             event ecosystem. The platform aggregates conference information from
-            public sources and organizes it into structured, searchable market views.
+            public sources and organizes it into structured, searchable market intelligence.
           </p>
           <div className="ccc-about-alt" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
             <div style={{ border: "1px solid #dbe4ee", borderRadius: "10px", padding: "12px", backgroundColor: "#fbfdff" }}>
@@ -128,7 +128,7 @@ export default async function AboutPage() {
               </ul>
             </div>
             <div style={{ border: "1px solid #dbe4ee", borderRadius: "10px", backgroundColor: "#ffffff", padding: "12px", display: "grid", gap: "7px" }}>
-              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Market View Builder</div>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Market Intel Builder</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px" }}>
                 {["Category", "Issuer Participation", "Sector / Themes", "Market Focus", "Country", "Region"].map((f) => (
                   <div key={f} style={{ border: "1px solid #dbe4ee", borderRadius: "6px", padding: "6px", fontSize: "11px", color: "#64748b" }}>{f}</div>

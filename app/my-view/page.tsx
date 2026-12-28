@@ -8,7 +8,7 @@ import { isActiveAccount } from "../../lib/accountAccessServer";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "My View | Capital Conference Database",
+  title: "Workspace | Capital Conference Database",
 };
 
 export default async function MyViewPage() {

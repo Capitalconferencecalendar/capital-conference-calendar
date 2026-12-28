@@ -269,7 +269,7 @@ export default function DiscoveryEventCard(props: DiscoveryEventCardProps) {
                         cursor: "pointer",
                         textAlign: "left",
                       }}
-                      title="View related events in market view"
+                      title="View related events in Discovery"
                     >
                       {relatedLine} <span style={{ opacity: 0.85 }}>→</span>
                     </button>

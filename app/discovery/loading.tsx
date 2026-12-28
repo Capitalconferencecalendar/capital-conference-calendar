@@ -114,7 +114,7 @@ export default function DiscoveryLoading() {
         <aside style={{ alignSelf: "stretch", minWidth: 0, width: "100%", maxWidth: "280px", height: "100%", overflow: "hidden" }}>
           <div style={{ height: "100%", overflow: "hidden", paddingRight: "4px", display: "grid", alignContent: "start", gap: "10px" }}>
             <div style={{ padding: "4px 6px 10px" }}>
-              <div style={{ color: "#f8fbff", fontSize: "20px", fontWeight: 900, marginBottom: "8px" }}>Refine Your Market View</div>
+              <div style={{ color: "#f8fbff", fontSize: "20px", fontWeight: 900, marginBottom: "8px" }}>Refine Your Filters</div>
               <div style={{ ...pill("92%"), height: "12px" }} />
             </div>
             <div style={{ height: "42px", borderRadius: "12px", border: "1px solid rgba(96,165,250,0.24)", background: "rgba(8,30,53,0.72)", display: "flex", alignItems: "center", justifyContent: "center" }}>
