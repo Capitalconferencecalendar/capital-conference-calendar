@@ -34,6 +34,7 @@
 .identity { text-align: center; }
 .identity > span { vertical-align: top; }
 .identity h2 { font-size: 21px; margin-top: 16px; }
+.identity .company { color: #dceafa; font-weight: 600; }
 .identity p + p { margin-top: 2px; }
 .membership {
   border-block: 1px solid #2e465e;
@@ -104,6 +105,8 @@
   color: #10273d;
 }
 .fields input::placeholder { color: #63758a; }
+.management .fields input { background: #edf2f7; }
+.management .fields input::placeholder { color: #52677d; }
 .page :is(button, a):focus-visible, .profile :is(input, button):focus-visible {
   outline: 2px solid #82c8ff;
   outline-offset: 3px;

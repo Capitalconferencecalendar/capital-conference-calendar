@@ -57,8 +57,8 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
         <aside className={`${styles.card} ${styles.identity}`}>
           <AccountMonogram size="identity" initials={profileInitials(profile)} />
           <h2>{profile.first_name} {profile.last_name}</h2>
+          <p className={styles.company}>{profile.company}</p>
           <p>{profile.title}</p>
-          <p>{profile.company}</p>
           <div className={styles.membership}>
             <EmailStatus verified={verified} />
             {Number.isFinite(created.getTime()) && <span>Member since {created.toLocaleDateString("en-US", {
