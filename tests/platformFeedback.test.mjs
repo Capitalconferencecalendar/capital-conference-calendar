@@ -17,6 +17,12 @@ test("accepts a complete feedback submission without adding account identity", (
 
 test("requires a known section and category", () => {
   assert.equal(validateFeedback({ ...valid, category: "admin" }), null);
+  assert.equal(validateFeedback({ ...valid, section: "unknown" }), null);
+});
+
+test("attributes Account feedback without a conference or client-supplied identity", () => {
+  const account = { ...valid, section: "account", eventId: null };
+  assert.deepEqual(validateFeedback({ ...account, userId: "another-account" }), account);
   assert.equal(validateFeedback({ ...valid, section: "account" }), null);
 });
 

@@ -1,20 +1,25 @@
 .trigger {
+  width: 98px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 36px;
-  padding: 0 10px;
-  border: 1px solid #cfd9e6;
-  border-radius: 8px;
-  background: #eef3f8;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
   color: #1e293b;
-  font: 600 11px var(--font-body), Arial, sans-serif;
+  font: 600 12px var(--font-body), Arial, sans-serif;
   cursor: pointer;
   white-space: nowrap;
 }
-.trigger:hover { border-color: #7ca5cb; background: #e6f0f9; }
-.trigger:focus-visible, .dialog button:focus-visible, .dialog select:focus-visible,
+.trigger:hover { color: #10478e; background: #dbeafe; }
+.trigger:focus-visible { outline: 2px solid #10478e; outline-offset: 2px; }
+@media (max-width: 1023px) {
+  .trigger { height: 44px; width: 86px; padding-inline: 2px; }
+}
+.dialog button:focus-visible, .dialog select:focus-visible,
 .dialog textarea:focus-visible, .dialog input:focus-visible { outline: 2px solid #6ecafa; outline-offset: 2px; }
 .backdrop {
   position: fixed;
@@ -80,5 +85,4 @@
 .actions button:disabled { opacity: .55; cursor: not-allowed; }
 .error { margin: 13px 0 0; color: #ffc2bc; font-size: 12px; }
 .confirmation p { margin: 16px 0 22px; color: #d5e6f3; font-size: 14px; line-height: 1.5; }
-@media (max-width: 1023px) { .trigger { height: 46px; padding: 0 12px; } }
 @media (max-width: 480px) { .dialog { padding: 22px 18px; } .actions { flex-wrap: wrap; } }

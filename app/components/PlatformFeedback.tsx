@@ -48,7 +48,7 @@ export default function PlatformFeedback({ section }: { section: FeedbackSection
     setStatus("sending");
     setError("");
     requestId.current ||= crypto.randomUUID();
-    const eventId = new URLSearchParams(window.location.search).get("eventId");
+    const eventId = section === "account" ? null : new URLSearchParams(window.location.search).get("eventId");
     try {
       const response = await fetch("/api/feedback", {
         method: "POST",

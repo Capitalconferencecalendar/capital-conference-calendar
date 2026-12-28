@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { getSupabaseConfig } from "../../lib/supabase/config";
 import { accountsEnabled } from "../../lib/accountsVisibility";
@@ -19,6 +18,66 @@ type HeaderProps = {
 };
 
 const accountsNavigationEnabled = accountsEnabled;
+
+const resources = [
+  { href: "/about", label: "About CCC", icon: "about" },
+  { href: "/contact", label: "Contact Us", icon: "contact" },
+  { href: "/submit", label: "Submit a Conference", icon: "submit" },
+  { href: "/legal", label: "Legal & Privacy", icon: "legal" },
+] as const;
+
+function NavigationMenu({ mobile, children }: { mobile?: boolean; children: React.ReactNode }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  return <div ref={root} className={mobile ? "ccc-mobile-menu" : "ccc-resources"}
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}
+    onKeyDown={event => {
+      if (event.key === "Escape" && open) {
+        event.preventDefault();
+        setOpen(false);
+        trigger.current?.focus();
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      if (!open && (event.key === "Home" || event.key === "End")) return;
+      event.preventDefault();
+      const items = Array.from(links.current?.querySelectorAll("a") ?? []);
+      const index = items.indexOf(event.target as HTMLAnchorElement);
+      const last = items.length - 1;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? last
+        : event.key === "ArrowUp" ? (index <= 0 ? last : index - 1)
+        : (index === last ? 0 : index + 1);
+      setOpen(true);
+      requestAnimationFrame(() => items[next]?.focus());
+    }}>
+    <button ref={trigger} type="button" aria-expanded={open} aria-controls={id}
+      aria-label={mobile ? "Open utility menu" : undefined} onClick={() => setOpen(value => !value)}>
+      {mobile ? <><span aria-hidden="true">&#9776;</span>Menu</> : <>Resources
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </>}
+    </button>
+    <nav ref={links} id={id} aria-label={mobile ? "Platform navigation" : "Resources"} hidden={!open}
+      onClick={event => { if ((event.target as Element).closest("a")) setOpen(false); }}>
+      {children}
+    </nav>
+  </div>;
+}
 
 function NavIcon({ name }: { name: "dashboard" | "about" | "contact" | "legal" | "subscribe" | "submit" }) {
   const common = {
@@ -154,6 +213,7 @@ function WorkspaceNavButton({
   return (
     <Link
       href={href}
+      aria-current={isActive ? "page" : undefined}
       style={{
         textDecoration: "none",
         display: "inline-flex",
@@ -193,13 +253,10 @@ export default function Header({
 }: HeaderProps) {
   const [query, setQuery] = useState(searchQuery);
   const [compactNav, setCompactNav] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [accountState, setAccountState] = useState<"loading" | "authenticated" | "anonymous">(
     () => getSupabaseConfig() ? "loading" : "anonymous"
   );
   const [accountInitials, setAccountInitials] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const pathname = usePathname();
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -263,16 +320,6 @@ export default function Header({
     return () => mq.removeEventListener("change", syncCompact);
   }, []);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDocClick = (event: MouseEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return;
-      setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [menuOpen]);
-
   const isDiscoveryActive = workspaceMode === "discovery";
   const isMarketViewActive = workspaceMode === "marketview";
   const isMyViewActive = workspaceMode === "myview";
@@ -280,7 +327,10 @@ export default function Header({
   const accountLabel = accountState === "anonymous" ? "Log In" : "My Account";
   const feedbackSection = workspaceMode === "discovery" ? "discovery"
     : workspaceMode === "marketview" ? "market_intel"
-      : workspaceMode === "myview" ? "workspace" : null;
+      : workspaceMode === "myview" ? "workspace" : active === "account" ? "account" : null;
+  const consolidated = accountsNavigationEnabled && feedbackSection && accountState !== "anonymous";
+  const feedback = feedbackSection && accountState === "authenticated"
+    ? <PlatformFeedback section={feedbackSection} /> : null;
 
   return (
     <header
@@ -297,18 +347,18 @@ export default function Header({
       }}
     >
       <div
-        className="ccc-header-grid"
+        className={consolidated ? "ccc-header-grid ccc-working-header" : "ccc-header-grid"}
         style={{
           maxWidth: compactNav ? "100%" : "1720px",
           margin: "0 auto",
           padding: compactNav ? "8px 12px" : "10px 16px",
           display: "grid",
-          gridTemplateColumns: compactNav ? "auto minmax(0, 1fr)" : "236px minmax(0, 1fr) auto",
+          gridTemplateColumns: compactNav ? "auto minmax(0, 1fr)" : "var(--logo-width, 236px) minmax(0, 1fr) auto",
           gridTemplateAreas: compactNav
             ? "\"actions logo\" \"search search\""
             : "\"logo search actions\"",
           alignItems: "center",
-          gap: compactNav ? "10px" : "14px",
+          gap: compactNav ? "10px" : "var(--header-gap, 14px)",
         }}
       >
         <Link
@@ -321,7 +371,7 @@ export default function Header({
             textDecoration: "none",
             color: "#0f172a",
             width: "100%",
-            minWidth: compactNav ? 0 : "206px",
+            minWidth: 0,
             gridArea: "logo",
             justifySelf: compactNav ? "start" : "start",
             position: "relative",
@@ -340,7 +390,7 @@ export default function Header({
               width: "auto",
               objectFit: "contain",
               display: "block",
-              maxWidth: compactNav ? "50%" : "100%",
+              maxWidth: compactNav || consolidated ? "50%" : "100%",
               objectPosition: "left center",
               transform: "scale(2)",
               transformOrigin: "left center",
@@ -413,6 +463,7 @@ export default function Header({
               <input
                 type="text"
                 name="q"
+                aria-label="Search conferences"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search conferences, organizers, cities, sectors..."
@@ -422,10 +473,9 @@ export default function Header({
                   borderRadius: "12px",
                   border: "1px solid #d5dde7",
                   backgroundColor: "#ffffff",
-                  padding: query ? "0 132px 0 18px" : "0 96px 0 18px",
+                  padding: query ? "0 var(--query-space, 132px) 0 12px" : "0 var(--search-space, 96px) 0 12px",
                   fontSize: compactNav ? "12.5px" : "12px",
                   color: "#0f172a",
-                  outline: "none",
                   boxSizing: "border-box",
                 }}
               />
@@ -437,8 +487,8 @@ export default function Header({
                   right: "5px",
                   top: "5px",
                   bottom: "5px",
-                  minWidth: compactNav ? "66px" : "76px",
-                  padding: compactNav ? "0 10px" : "0 12px",
+                  minWidth: compactNav ? "66px" : "var(--search-button, 76px)",
+                  padding: compactNav ? "0 10px" : "0 var(--search-padding, 12px)",
                   borderRadius: "9px",
                   border: "1px solid rgba(10, 29, 52, 0.88)",
                   background: "linear-gradient(180deg, #10253f 0%, #08192d 100%)",
@@ -462,7 +512,7 @@ export default function Header({
                   style={{
                     position: "absolute",
                     top: "50%",
-                    right: compactNav ? "84px" : "94px",
+                    right: compactNav ? "84px" : "var(--clear-offset, 94px)",
                     transform: "translateY(-50%)",
                     height: "26px",
                     width: "26px",
@@ -507,7 +557,6 @@ export default function Header({
 
         <div
           className="ccc-header-actions"
-          ref={menuRef}
           style={{
             display: "flex",
             alignItems: "center",
@@ -521,138 +570,68 @@ export default function Header({
         >
           {compactNav ? (
             <>
-              {feedbackSection && accountState === "authenticated" ? <PlatformFeedback section={feedbackSection} /> : null}
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                style={{
-                  height: "46px",
-                  minWidth: "62px",
-                  borderRadius: "6px",
-                  border: "1px solid #cfd9e6",
-                  background: "#eef3f8",
-                  color: "#1e293b",
-                  display: "grid",
-                  placeItems: "center",
-                  gap: "2px",
-                  fontSize: "9px",
-                  fontWeight: 700,
-                  lineHeight: 1,
-                  padding: "3px 5px",
-                  cursor: "pointer",
-                }}
-                aria-expanded={menuOpen}
-                aria-label="Open utility menu"
-              >
-                <span style={{ fontSize: "14px", lineHeight: 1 }}>☰</span>
-                Menu
-              </button>
-              {menuOpen ? (
-                <div
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    top: "58px",
-                    width: "190px",
-                    maxHeight: "calc(100dvh - 114px)",
-                    overflowY: "auto",
-                    borderRadius: "8px",
-                    border: "1px solid rgba(147,197,253,0.28)",
-                    background: "linear-gradient(180deg, rgba(8,30,53,0.96), rgba(6,22,40,0.98))",
-                    boxShadow: "0 16px 28px rgba(2,8,18,0.42)",
-                    padding: "8px",
-                    display: "grid",
-                    gap: "6px",
-                    zIndex: 120,
-                  }}
-                >
-                  {[
-                    { href: "/get-started", label: "Get Started", active: workspaceMode === "getstarted" },
-                    { href: "/discovery", label: "Discovery", active: workspaceMode === "discovery" },
-                    { href: "/market-view", label: "Market Intel", active: workspaceMode === "marketview" },
-                    ...(accountsNavigationEnabled ? [
-                      { href: "/my-view", label: "Workspace", active: workspaceMode === "myview" },
-                      { href: accountHref, label: accountLabel, active: active === "account" },
-                    ] : []),
-                    { href: "/about", label: "About", icon: "about" as const, active: active === "about" },
-                    { href: "/contact", label: "Contact", icon: "contact" as const, active: active === "contact" },
-                    { href: "/submit", label: "Submit", icon: "submit" as const, active: active === "submit" },
-                    { href: "/legal", label: "Legal", icon: "legal" as const, active: active === "legal" },
-                    { href: "/subscribe", label: "Subscribe", icon: "subscribe" as const, active: active === "subscribe" },
-                  ].map((item) => item.href === "/account" && accountState === "loading" ? (
-                    <AccountMonogram key={item.href} size="mobile" initials={null} />
-                  ) : (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-label={item.label}
-                      aria-current={item.active ? "page" : undefined}
-                      className="ccc-menu-link"
-                      onClick={() => setMenuOpen(false)}
-                      style={{
-                        height: "44px",
-                        borderRadius: "6px",
-                        border: item.active ? "1px solid rgba(147,197,253,0.6)" : "1px solid rgba(147,197,253,0.2)",
-                        background: item.active ? "rgba(37,99,235,0.28)" : "rgba(8,24,44,0.55)",
-                        color: "#dbeafe",
-                        textDecoration: "none",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "0 10px",
-                        fontSize: "12px",
-                        fontWeight: 700,
-                      }}
-                    >
-                      {"icon" in item && item.icon ? <NavIcon name={item.icon} /> : null}
-                      {item.href === "/account" && accountState === "authenticated"
-                        ? <AccountMonogram initials={accountInitials} size="mobile" />
-                        : item.label}
-                    </Link>
-                  ))}
-                </div>
-              ) : null}
+              {feedback ?? (consolidated && <span className="ccc-feedback-reserve" aria-hidden="true" />)}
+              <NavigationMenu mobile>
+                {[
+                  { href: "/get-started", label: "Get Started", active: workspaceMode === "getstarted" },
+                  { href: "/discovery", label: "Discovery", active: isDiscoveryActive },
+                  { href: "/market-view", label: "Market Intel", active: isMarketViewActive },
+                  ...(accountsNavigationEnabled ? [
+                    { href: "/my-view", label: "Workspace", active: isMyViewActive },
+                    { href: accountHref, label: accountLabel, active: active === "account" },
+                  ] : []),
+                ].map(item => item.href === "/account" && accountState === "loading" ? (
+                  <AccountMonogram key={item.href} size="mobile" initials={null} />
+                ) : (
+                  <Link key={item.href} href={item.href} aria-label={item.label}
+                    aria-current={item.active ? "page" : undefined} className="ccc-menu-link">
+                    {item.href === "/account" && <AccountMonogram initials={accountInitials} size="mobile" />}
+                    {item.label}
+                  </Link>
+                ))}
+                <span>Resources</span>
+                {resources.map(item => (
+                  <Link key={item.href} href={item.href} className="ccc-menu-link"
+                    aria-current={active === item.icon ? "page" : undefined}>
+                    <NavIcon name={item.icon} />{item.label}
+                  </Link>
+                ))}
+                <Link href="/subscribe" className="ccc-menu-link" aria-current={active === "subscribe" ? "page" : undefined}>
+                  <NavIcon name="subscribe" />Subscribe
+                </Link>
+              </NavigationMenu>
             </>
           ) : (
             <>
-              <details className="ccc-header-utility-menu">
-                <summary aria-label="More navigation">More</summary>
-                <nav aria-label="Secondary navigation">
-                  <Link href="/about">About</Link>
-                  <Link href="/contact">Contact</Link>
-                  <Link href="/submit">Submit</Link>
-                </nav>
-              </details>
-              <span
-                className="ccc-header-utility-secondary"
-                aria-hidden="true"
-                style={{
-                  width: "1px",
-                  height: "28px",
-                  marginLeft: "10px",
-                  marginRight: "12px",
-                  background: "rgba(107,157,210,0.24)",
-                  flex: "0 0 auto",
-                }}
-              />
-              <TopNavLink
-                href="/about"
-                label="About"
-                isActive={active === "about"}
-              />
-              <TopNavLink
-                href="/contact"
-                label="Contact"
-                isActive={active === "help"}
-              />
-              <TopNavLink
-                href="/submit"
-                label="Submit"
-                icon="submit"
-                isActive={active === "submit"}
-                compact={false}
-              />
-              {feedbackSection && accountState === "authenticated" ? <PlatformFeedback section={feedbackSection} /> : null}
+              {consolidated ? (
+                <>
+                  <span className="ccc-utility-divider" aria-hidden="true" />
+                  <NavigationMenu>
+                    {resources.map(item => <Link key={item.href} href={item.href}>
+                      <NavIcon name={item.icon} />{item.label}
+                    </Link>)}
+                  </NavigationMenu>
+                  {feedback ?? <span className="ccc-feedback-reserve" aria-hidden="true" />}
+                </>
+              ) : (
+                <>
+                  <details className="ccc-header-utility-menu">
+                    <summary aria-label="More navigation">More</summary>
+                    <nav aria-label="Secondary navigation">
+                      <Link href="/about">About</Link>
+                      <Link href="/contact">Contact</Link>
+                      <Link href="/submit">Submit</Link>
+                    </nav>
+                  </details>
+                  <span className="ccc-header-utility-secondary" aria-hidden="true"
+                    style={{ width: 1, height: 28, marginLeft: 10, marginRight: 12,
+                      background: "rgba(107,157,210,0.24)", flex: "0 0 auto" }} />
+                  <TopNavLink href="/about" label="About" isActive={active === "about"} />
+                  <TopNavLink href="/contact" label="Contact" isActive={active === "help"} />
+                  <TopNavLink href="/submit" label="Submit" icon="submit" isActive={active === "submit"} />
+                  {feedback}
+                </>
+              )}
               {accountsNavigationEnabled && (accountState === "loading" ? (
                 <AccountMonogram initials={null} />
               ) : accountState === "authenticated" ? (

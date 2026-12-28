@@ -7,7 +7,7 @@ export const feedbackCategories = [
 ] as const;
 
 export type FeedbackCategory = (typeof feedbackCategories)[number];
-export type FeedbackSection = "discovery" | "market_intel" | "workspace";
+export type FeedbackSection = "discovery" | "market_intel" | "workspace" | "account";
 
 export const feedbackCategoryLabels: Record<FeedbackCategory, string> = {
   feature_suggestion: "Feature suggestion",
@@ -30,7 +30,9 @@ export function validateFeedback(value: unknown): FeedbackInput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   if (!feedbackCategories.includes(input.category as FeedbackCategory)) return null;
-  if (input.section !== "discovery" && input.section !== "market_intel" && input.section !== "workspace") return null;
+  if (input.section !== "discovery" && input.section !== "market_intel" &&
+      input.section !== "workspace" && input.section !== "account") return null;
+  if (input.section === "account" && input.eventId != null) return null;
   if (typeof input.message !== "string" || input.message.trim().length < 10 || input.message.length > 4000) return null;
   if (typeof input.mayContact !== "boolean") return null;
   if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId)) return null;

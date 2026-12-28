@@ -37,7 +37,8 @@ export default function AppShell({
 
   return (
     <main
-      className={simpleAuthHeader ? "ccc-auth-shell" : undefined}
+      className={simpleAuthHeader ? "ccc-auth-shell"
+        : workspaceMode === "discovery" || workspaceMode === "marketview" ? "ccc-search-shell" : undefined}
       style={{
         height: "100vh",
         background: "radial-gradient(110% 90% at 50% -10%, rgba(37,99,235,0.16) 0%, rgba(3,20,37,1) 52%), linear-gradient(180deg, #041527 0%, #031425 100%)",
@@ -45,7 +46,7 @@ export default function AppShell({
         fontFamily: "var(--font-body), Arial, sans-serif",
         overflowX: "hidden",
         overflowY: isWorkspaceMode ? "hidden" : "auto",
-        paddingTop: hideHeader ? "36px" : "106px",
+        paddingTop: hideHeader ? "36px" : "var(--ccc-header-offset, 106px)",
       }}
     >
       <WebsiteActivityVisit mode={workspaceMode} />
@@ -60,7 +61,7 @@ export default function AppShell({
           maxWidth: "100%",
           margin: "0 auto",
           padding: isWorkspaceMode ? fixedDesktopPreview ? "10px 0 14px" : "10px 14px 14px" : "14px 14px 20px",
-          height: isWorkspaceMode ? "calc(100vh - 106px)" : "auto",
+          height: isWorkspaceMode ? "calc(100vh - var(--ccc-header-offset, 106px))" : "auto",
           minHeight: 0,
           overflowX: isWorkspaceMode && fixedDesktopPreview ? "auto" : isWorkspaceMode ? "hidden" : "visible",
           overflowY: isWorkspaceMode ? "hidden" : "visible",
