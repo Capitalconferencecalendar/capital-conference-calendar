@@ -367,7 +367,7 @@ function Section({ id, title, description, icon, tone, count, open, onToggle, ch
   );
 }
 
-export default function MyViewClient() {
+export default function MyViewClient({ firstName }: { firstName?: string }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, readRevision, refreshSchedule, addToSchedule, removeFromSchedule, setParticipation } = useEventSchedule();
   const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, createList, renameList, deleteList, addEventsToList, removeEventsFromList } = useMyLists();
@@ -901,7 +901,7 @@ export default function MyViewClient() {
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
             <div className={styles.eyebrow}>Personal Conference Workspace</div>
-            <h1 className={styles.heading}>Your Conference Workspace</h1>
+            <h1 className={styles.heading}>{firstName ? `${firstName}'s Workspace` : "Your Workspace"}</h1>
             <p className={styles.intro}>Manage your conference schedule, event lists and saved filter sets in one place.</p>
           </div>
         </header>

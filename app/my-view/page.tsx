@@ -13,13 +13,19 @@ export const metadata: Metadata = {
 
 export default async function MyViewPage() {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = supabase ? await supabase.auth.getClaims() : { data: null, error: null };
+  if (!supabase) redirect("/account/sign-in?next=%2Fmy-view");
+  const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims) redirect("/account/sign-in?next=%2Fmy-view");
-  if (!await isActiveAccount(data.claims.sub)) redirect("/account");
+  const userId = data.claims.sub;
+  const [active, { data: profile }] = await Promise.all([
+    isActiveAccount(userId),
+    supabase.from("profiles").select("first_name").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (!active) redirect("/account");
 
   return (
     <AppShell active="dashboard" workspaceMode="myview">
-      <MyViewClient />
+      <MyViewClient firstName={profile?.first_name?.trim()} />
     </AppShell>
   );
 }

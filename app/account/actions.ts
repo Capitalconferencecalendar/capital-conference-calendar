@@ -179,6 +179,7 @@ export async function updateProfessionalProfile(_previous: AuthResult, formData:
   }).eq("user_id", data.user.id).select("user_id").single();
   if (writeError) return { error: "Your profile could not be saved.", success: "" };
   revalidatePath("/account");
+  revalidatePath("/my-view");
   if (formData.get("onboarding") === "true") {
     const { data: updated } = await supabase!.from("profiles")
       .select("first_name,last_name,company,title,linkedin_url").eq("user_id", data.user.id).maybeSingle();
@@ -186,7 +187,6 @@ export async function updateProfessionalProfile(_previous: AuthResult, formData:
       return { error: "Complete all required professional information to continue.", success: "" };
     if (!await isActiveAccount(data.user.id))
       return { error: "Your account still needs access setup. Review the requirement shown above.", success: "" };
-    revalidatePath("/my-view");
     redirect("/my-view");
   }
   return { error: "", success: "Profile updated." };
