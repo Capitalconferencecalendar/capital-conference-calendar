@@ -3,40 +3,24 @@
 .identity { --diameter: 96px; }
 
 .rim {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
   width: var(--diameter);
   height: var(--diameter);
   flex: none;
-  box-sizing: border-box;
   border-radius: 50%;
-  background: linear-gradient(165deg, #f3f7fa, #a9bac8 56%, #728797);
-  box-shadow: inset 0 0 0 1px #8199ac, 0 1px 2px #10273d33;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
 }
-.rim:empty {
-  background: #a9bac84a;
-  box-shadow: none;
+.rim:empty { background: #a9bac84a; }
+.rim text { text-rendering: geometricPrecision; }
+.edge {
+  stroke: #80939f;
+  stroke-width: 2;
 }
-.face {
-  display: grid;
-  place-items: center;
-  border-radius: inherit;
-  width: 84%;
-  height: 84%;
-  color: #20394f;
-  background: linear-gradient(175deg, #a8b9c6, #e0e6eb 48%, #b1bec9);
-  box-shadow: inset 0 0 0 1px #7d8d9a, inset 0 0.12em 0.22em #233d5440, 0 1px #f3f7faa6;
-  font: 600 calc(var(--diameter) * .38)/1 Georgia, "Times New Roman", serif;
-  text-shadow: 0 1px #ffffffb3;
-}
-a:hover .rim {
-  filter: contrast(1.07);
-  box-shadow: inset 0 0 0 1px #456f92, 0 1px 2px #10273d33;
-}
-a[aria-current="page"] .rim {
-  outline: 2px solid #397bca;
-  outline-offset: 1px;
-}
+.identity .edge { stroke-width: 1.2; }
+a:hover .rim svg { filter: contrast(1.08) brightness(1.025); }
+a[aria-current="page"] .edge { stroke: #456379; }
+
 @media (max-width: 800px) {
   .identity { --diameter: 80px; }
 }
