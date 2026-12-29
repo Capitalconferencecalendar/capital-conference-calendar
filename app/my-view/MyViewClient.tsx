@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddToCalendar from "../components/AddToCalendar";
+import { useFeedbackSelection } from "../components/FeedbackSelection";
 import ControlPanel from "../components/platform/ControlPanel";
 import ContextHelpIcon from "../components/platform/ContextHelpIcon";
 import DiscoveryEventCard from "../components/platform/DiscoveryEventCard";
@@ -424,6 +425,7 @@ export default function MyViewClient() {
   const allListEventIds = useMemo(() => uniqueTrackedEventIds(lists), [lists]);
   const allListEventIdsKey = allListEventIds.join("\0");
   const selectedEventIds = new Set([...selectedScheduleIds, ...selectedListIds]);
+  useFeedbackSelection([...selectedEventIds], id => details.get(id) ?? listDetails.get(id));
 
   useEffect(() => { detailsRef.current = details; }, [details]);
 

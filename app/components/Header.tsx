@@ -329,8 +329,9 @@ export default function Header({
     : workspaceMode === "marketview" ? "market_intel"
       : workspaceMode === "myview" ? "workspace" : active === "account" ? "account" : null;
   const consolidated = accountsNavigationEnabled && feedbackSection && accountState !== "anonymous";
+  // Keep the same keyed dialog across compact and desktop layouts so drafts survive resizing.
   const feedback = feedbackSection && accountState === "authenticated"
-    ? <PlatformFeedback section={feedbackSection} /> : null;
+    ? <PlatformFeedback key="feedback" section={feedbackSection} /> : null;
 
   return (
     <header
@@ -611,7 +612,6 @@ export default function Header({
                       <NavIcon name={item.icon} />{item.label}
                     </Link>)}
                   </NavigationMenu>
-                  {feedback ?? <span className="ccc-feedback-reserve" aria-hidden="true" />}
                 </>
               ) : (
                 <>
@@ -629,9 +629,9 @@ export default function Header({
                   <TopNavLink href="/about" label="About" isActive={active === "about"} />
                   <TopNavLink href="/contact" label="Contact" isActive={active === "help"} />
                   <TopNavLink href="/submit" label="Submit" icon="submit" isActive={active === "submit"} />
-                  {feedback}
                 </>
               )}
+              {feedback ?? (consolidated && <span className="ccc-feedback-reserve" aria-hidden="true" />)}
               {accountsNavigationEnabled && (accountState === "loading" ? (
                 <AccountMonogram initials={null} />
               ) : accountState === "authenticated" ? (

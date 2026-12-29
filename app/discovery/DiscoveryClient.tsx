@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AddToCalendar from "../components/AddToCalendar";
+import { useFeedbackSelection } from "../components/FeedbackSelection";
 import ConcentrationStrip from "../components/ConcentrationStrip";
 import type { ConcentrationItem } from "../components/ConcentrationStrip";
 import SharedFilterRail from "../components/platform/SharedFilterRail";
@@ -1394,6 +1395,7 @@ export default function EventsClient({
   const dataIsBootstrapping = shouldLoadInitialDiscovery && isLoadingEvents && events.length === 0;
   const [eventLoadError, setEventLoadError] = useState<string | null>(null);
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
+  useFeedbackSelection(selectedEvents, id => events.find(event => event.id === id));
   const workspaceIdentity = useWorkspaceIdentity();
   const [loadedPreferenceIdentity, setLoadedPreferenceIdentity] = useState<string | null>(null);
   const { eventIds: scheduledEventIds, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, refreshSchedule, addToSchedule, removeFromSchedule, clearSchedule } = useEventSchedule();

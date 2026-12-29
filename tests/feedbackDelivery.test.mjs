@@ -41,6 +41,18 @@ test("contact opt-in, escaped text, conference context and Development label", (
   assert.match(composeFeedback({ ...report, may_contact: true }, author, "owner@example.test").html, /owner@example.test/);
 });
 
+test("trusted matching metadata is escaped, with no unsafe URLs or unrelated events", () => {
+  const conference = { id: report.event_id, title: "Capital & Credit", organizer: "<Markets>",
+    startDate: "2027-01-03", endDate: "2027-01-05", website: "https://events.example.org/foo?x=1&y=2" };
+  const render = patch => composeFeedback(report, author, undefined, { ...conference, ...patch });
+  const message = render({});
+  assert.match(message.text, /Capital & Credit.*\n\nDates: Jan 3.*5, 2027/);
+  assert.match(message.html, /&lt;Markets&gt;/);
+  assert.match(message.html, /href="https:\/\/events.example.org\/foo\?x=1&amp;y=2"/);
+  assert.doesNotMatch(render({ website:"javascript:alert(1)" }).html, /Official website|javascript/);
+  assert.doesNotMatch(render({ id:"rec00000000000000" }).text, /Capital & Credit|Official website|Organizer/);
+});
+
 test("sensitive content and pasted addresses do not appear in either body", () => {
   for (const message of ["https://example.test/auth/confirm?token_hash=private", "password: private",
     "webcal://example.test/api/calendar/feeds/private", "Bearer private", "private@example.test",

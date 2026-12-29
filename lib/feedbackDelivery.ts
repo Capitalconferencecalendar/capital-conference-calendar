@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { feedbackCategoryLabels, type FeedbackCategory } from "./platformFeedback.ts";
+import { feedbackCategoryLabels, feedbackDates, type FeedbackCategory, type FeedbackConference } from "./platformFeedback.ts";
+import { approvedOfficialDestination } from "./calendarLinkTracking.ts";
 
 type Config = { from: string; to: string[]; key: string };
 type Report = {
@@ -33,14 +34,22 @@ function escapeHtml(text: string) {
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-export function composeFeedback(report: Report, author: Author, accountEmail?: string) {
+export function composeFeedback(report: Report, author: Author, accountEmail?: string, approved?: FeedbackConference) {
   const category = feedbackCategoryLabels[report.category];
+  // A replay may return the original submission, not the event in the latest request.
+  const event = approved?.id === report.event_id ? approved : undefined;
+  const dates = event && feedbackDates(event);
+  const website = approvedOfficialDestination(event?.website);
   const fields = [
     ["Reference", report.id], ["Submitted (UTC)", new Date(report.submitted_at).toISOString()],
     ["Category", category], ["Professional", safeText(author.first_name + " " + author.last_name)],
     ...(author.company ? [["Organization", safeText(author.company)]] : []),
     ["Section", report.section === "market_intel" ? "Market Intel" : report.section],
-    ...(report.event_id ? [["Conference (Events 2.0 ID)", report.event_id]] : []),
+    ...(event ? [["Conference", safeText(event.title)]] : []),
+    ...(dates ? [["Dates", dates]] : []),
+    ...(event?.organizer ? [["Organizer", safeText(event.organizer)]] : []),
+    ...(website ? [["Official website", website]] : []),
+    ...(report.event_id ? [["Events 2.0 ID", report.event_id]] : []),
     ["Follow-up", report.may_contact ? "Permitted" : "Not permitted. Do not contact."],
     ...(report.may_contact && accountEmail ? [["Account email", accountEmail]] : []),
     ["Message", safeText(report.message)],
@@ -51,11 +60,12 @@ export function composeFeedback(report: Report, author: Author, accountEmail?: s
     text: [heading, ...fields.map(([label, value]) => label + ": " + value)].join("\n\n"),
     html: '<div style="font:15px/1.5 Arial,sans-serif;color:#102639"><strong>' + heading +
       "</strong>" + fields.map(([label, value]) => "<p><strong>" + label + ":</strong> " +
-        escapeHtml(value).replaceAll("\n", "<br>") + "</p>").join("") + "</div>",
+        (label === "Official website" ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
+          : escapeHtml(value).replaceAll("\n", "<br>")) + "</p>").join("") + "</div>",
   };
 }
 
-async function prepare(service: SupabaseClient, id: string, config: Config) {
+async function prepare(service: SupabaseClient, id: string, config: Config, conference?: FeedbackConference) {
   const { data, error } = await service.from("platform_feedback")
     .select("id,user_id,category,submitted_at,section,event_id,message,may_contact")
     .eq("id", id).single<Report>();
@@ -73,7 +83,7 @@ async function prepare(service: SupabaseClient, id: string, config: Config) {
     submitted: Date.parse(data.submitted_at),
     body: JSON.stringify({
       from: "Capital Conference Database <" + config.from + ">", to: config.to,
-      ...composeFeedback(data, author, email),
+      ...composeFeedback(data, author, email, conference),
     }),
   };
 }
@@ -85,7 +95,7 @@ const maxAttempts = retryDelays.length + 1;
 
 // Compare-and-set on the existing protected row. Only the winner may contact Resend.
 // Keep even manual retries inside Resend's 24-hour idempotency window.
-export async function deliverFeedback(service: SupabaseClient, id: string, config: Config,
+export async function deliverFeedback(service: SupabaseClient, id: string, config: Config & { conference?: FeedbackConference },
   manual = false, send = fetch, sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 ): Promise<Result> {
   const queue = () => service.from("platform_feedback_notification");
@@ -112,7 +122,7 @@ export async function deliverFeedback(service: SupabaseClient, id: string, confi
     let failure: string | null = "record_unavailable";
     let retryable = true;
     try {
-      payload ??= await prepare(service, id, config);
+      payload ??= await prepare(service, id, config, config.conference);
       if (!Number.isFinite(payload.submitted) || Date.now() - payload.submitted >= 23 * 3600_000) {
         failure = "requires_reconciliation";
         retryable = false;

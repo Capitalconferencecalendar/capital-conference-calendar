@@ -3,7 +3,7 @@ import { notifyFounders } from "../../../lib/feedbackNotificationServer";
 import { isActiveAccount } from "../../../lib/accountAccessServer";
 import { calendarServiceClient } from "../../../lib/calendarFeedServer";
 import { getApprovedEventsByIds } from "../../../lib/discoveryDataset";
-import { validateFeedback } from "../../../lib/platformFeedback";
+import { validateFeedback, type FeedbackConference } from "../../../lib/platformFeedback";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -30,10 +30,12 @@ export async function POST(request: Request) {
   const input = validateFeedback(parsed);
   if (!input) return Response.json({ error: "Please check your feedback and try again." }, { status: 400, headers });
 
+  let conference: FeedbackConference | undefined;
   if (input.eventId) {
     try {
       const events = await getApprovedEventsByIds([input.eventId]);
-      if (!events.some((event) => event.id === input.eventId)) {
+      conference = events.find(event => event.id === input.eventId);
+      if (!conference) {
         return Response.json({ error: "The selected conference is unavailable." }, { status: 400, headers });
       }
     } catch {
@@ -58,6 +60,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Feedback could not be submitted. Please try again." }, { status: 503, headers });
   }
   // Storage is authoritative. Provider errors must not change this response.
-  after(() => notifyFounders(service, data));
+  after(() => notifyFounders(service, data, conference));
   return Response.json({ id: data }, { status: 201, headers });
 }

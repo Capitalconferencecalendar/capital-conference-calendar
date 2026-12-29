@@ -9,6 +9,33 @@ export const feedbackCategories = [
 export type FeedbackCategory = (typeof feedbackCategories)[number];
 export type FeedbackSection = "discovery" | "market_intel" | "workspace" | "account";
 
+export type FeedbackConference = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  organizer: string;
+  website: string;
+};
+
+export function feedbackEventId(section: FeedbackSection, category: FeedbackCategory,
+  selected: readonly string[], direct: string | null) {
+  if (section === "account" || category === "missing_conference" || selected.length > 1) return null;
+  const id = category === "incorrect_conference_information" && selected.length === 1
+    ? selected[0] : direct;
+  return id && /^rec[A-Za-z0-9]{14}$/.test(id) ? id : null;
+}
+
+export function feedbackDates({ startDate, endDate }: FeedbackConference) {
+  const start = new Date(startDate);
+  if (isNaN(start.getTime())) return "";
+  const end = new Date(endDate);
+  const format = new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+  return end > start ? format.formatRange(start, end) : format.format(start);
+}
+
 export const feedbackCategoryLabels: Record<FeedbackCategory, string> = {
   feature_suggestion: "Feature suggestion",
   technical_issue: "Technical issue",

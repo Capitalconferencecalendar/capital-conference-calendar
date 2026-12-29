@@ -1,4 +1,5 @@
 import Header from "./Header";
+import { FeedbackSelectionProvider } from "./FeedbackSelection";
 import AuthHeader from "./AuthHeader";
 import EventTicker from "./EventTicker";
 import Link from "next/link";
@@ -49,6 +50,7 @@ export default function AppShell({
         paddingTop: hideHeader ? "36px" : "var(--ccc-header-offset, 106px)",
       }}
     >
+      <FeedbackSelectionProvider>
       <WebsiteActivityVisit mode={workspaceMode} />
       <EventTicker events={tickerEvents} />
       {hideHeader ? null : simpleAuthHeader
@@ -225,6 +227,7 @@ export default function AppShell({
         </div>
       </footer>
       ) : null}
+      </FeedbackSelectionProvider>
     </main>
   );
 }
