@@ -19,13 +19,14 @@ export default async function MyViewPage() {
   const userId = data.claims.sub;
   const [active, { data: profile }] = await Promise.all([
     isActiveAccount(userId),
-    supabase.from("profiles").select("first_name").eq("user_id", userId).maybeSingle(),
+    supabase.from("profiles").select("first_name,last_name,company").eq("user_id", userId).maybeSingle(),
   ]);
   if (!active) redirect("/account");
+  const fullName = [profile?.first_name?.trim(), profile?.last_name?.trim()].filter(Boolean).join(" ");
 
   return (
     <AppShell active="dashboard" workspaceMode="myview">
-      <MyViewClient firstName={profile?.first_name?.trim()} />
+      <MyViewClient fullName={fullName} company={profile?.company?.trim()} />
     </AppShell>
   );
 }

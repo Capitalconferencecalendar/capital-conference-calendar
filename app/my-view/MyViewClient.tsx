@@ -367,7 +367,7 @@ function Section({ id, title, description, icon, tone, count, open, onToggle, ch
   );
 }
 
-export default function MyViewClient({ firstName }: { firstName?: string }) {
+export default function MyViewClient({ fullName, company }: { fullName: string; company?: string }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const { eventIds, entries, status: scheduleStatus, error: scheduleError, busy: scheduleBusy, readRevision, refreshSchedule, addToSchedule, removeFromSchedule, setParticipation } = useEventSchedule();
   const { lists, status: listsStatus, error: listsError, busy: listsBusy, refreshLists, createList, renameList, deleteList, addEventsToList, removeEventsFromList } = useMyLists();
@@ -901,8 +901,13 @@ export default function MyViewClient({ firstName }: { firstName?: string }) {
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
             <div className={styles.eyebrow}>Personal Conference Workspace</div>
-            <h1 className={styles.heading}>{firstName ? `${firstName}'s Workspace` : "Your Workspace"}</h1>
-            <p className={styles.intro}>Manage your conference schedule, event lists and saved filter sets in one place.</p>
+            <h1 className={styles.heading}>{fullName || "Private Workspace"}</h1>
+            {(company || fullName) && (
+              <p className={styles.identity}>
+                {company && <span className={styles.company}>{company}</span>}
+                {fullName && <span className={styles.privacy}>Private Workspace</span>}
+              </p>
+            )}
           </div>
         </header>
         <div className={styles.snapshot} aria-label="Personal Schedule Snapshot">
