@@ -1231,7 +1231,7 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
         .v3-league-row:first-of-type { border-top: 0; }
         .v3-league-main { display: grid; gap: 2px; min-width: 0; }
         .v3-league-main a { min-width: 0; color: inherit; text-decoration: none; }
-        .v3-league-main strong { color: #dcecff; font-size: 11.5px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .v3-league-main strong { display: block; color: #dcecff; font-size: 11.5px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .v3-league-main a:hover strong { color: #7dd3fc; }
         .v3-league-main small { color: #88a1bc; font-size: 9.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .v3-league-rank { color: #76b8fb; font-size: 10px; font-weight: 900; }
@@ -1286,9 +1286,54 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
         @media (max-width: 1180px) { .v3-league-grid, .v3-roadmap-grid, .v3-mover-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .v3-composition-grid { grid-template-columns: 1fr; } }
         @media (max-width: 900px) { .v3-mom-body { grid-template-columns: 1fr; } }
         @media (max-width: 760px) { h1 { font-size: 31px; } .v3-metro-grid, .v3-league-grid, .v3-composition-grid, .v3-roadmap-grid, .v3-mover-grid { grid-template-columns: 1fr; } .v3-signal-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+        .workspace-shell {
+          display: grid;
+          grid-template-columns: minmax(280px, 290px) minmax(0, 1fr) minmax(300px, 320px);
+          grid-template-rows: minmax(0, 1fr);
+          gap: 18px;
+          align-items: stretch;
+          justify-content: center;
+          width: 100%;
+          max-width: 100%;
+          height: calc(100vh - 126px);
+          min-width: 0;
+          min-height: 0;
+          overflow: hidden;
+        }
+        @media (max-width: 1180px) {
+          .workspace-shell {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto;
+            height: auto;
+            overflow: visible;
+          }
+          .workspace-shell > :global(.ccc-scroll-rail) {
+            max-width: none !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+          }
+          .v3-main { order: -1; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+          .v3-league-main strong { white-space: normal; }
+          .v3-kpi-reserve { display: none; }
+          .v3-view-toggle { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto; }
+        }
+        @media (max-width: 760px) {
+          .v3-readout { min-height: 0; padding: 16px; }
+          .v3-readout h1 { font-size: 28px; line-height: 1.08; }
+          .v3-kpi { padding: 6px; }
+          .v3-signal-head { grid-template-columns: minmax(0,1fr); }
+          .v3-signal-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+          .v3-signal-tabs button { padding: 0 6px; }
+          .v3-movement-line { padding-inline: 4px; }
+          .v3-movement-nodes { gap: 4px; }
+          .v3-movement-node { grid-template-rows: 26px 26px 28px auto auto; }
+          .v3-movement-node span { white-space: normal; }
+          .v3-movement-track { top: 81px; left: 13%; right: 13%; }
+        }
       `}</style>
 
-      <div className="workspace-shell" style={{ display: "grid", gridTemplateColumns: "minmax(280px, 290px) minmax(0, 1fr) minmax(300px, 320px)", gridTemplateRows: "minmax(0, 1fr)", gap: "18px", alignItems: "stretch", width: "100%", height: "calc(100vh - 126px)", maxWidth: "100%", minWidth: 0, minHeight: 0, overflow: "hidden", justifyContent: "center" }}>
+      <div className="workspace-shell">
         <aside
           className="ccc-scroll-rail ccc-scroll-rail-left"
           style={{ position: "relative", alignSelf: "stretch", display: "grid", gap: "8px", minWidth: 0, minHeight: 0, width: "100%", maxWidth: "280px", height: "calc(100vh - 126px)", maxHeight: "calc(100vh - 126px)", overflow: "hidden", paddingRight: "2px" }}
