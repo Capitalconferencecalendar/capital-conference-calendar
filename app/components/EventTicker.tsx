@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getCachedTickerData, getOrFetchTickerData, seedTickerData } from "./platform/eventDataCache";
+import { getOrFetchTickerData, seedTickerData } from "./platform/eventDataCache";
 
 type TickerEvent = {
   id: string;
@@ -47,6 +47,20 @@ function formatDateRange(startDate: string, endDate: string): string {
   return `${startLabel}–${endLabel}`;
 }
 
+async function fetchTickerEvents(): Promise<{ events: TickerEvent[] }> {
+  const request = () => fetch("/api/ticker-events", { cache: "no-store" });
+  let response = await request().catch(() => null);
+  // Keep one transient retry inside the shared request, never retry an access denial.
+  if (!response || response.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    response = await request();
+  }
+  if (!response.ok) throw new Error("Unable to load ticker events.");
+  const data = await response.json();
+  if (!Array.isArray(data?.events)) throw new Error("Invalid ticker response.");
+  return data;
+}
+
 export default function EventTicker({ events: providedEvents }: EventTickerProps) {
   const hasProvidedEvents = providedEvents !== undefined;
   const [events, setEvents] = useState<TickerEvent[]>(providedEvents || []);
@@ -63,25 +77,8 @@ export default function EventTicker({ events: providedEvents }: EventTickerProps
     }
 
     let cancelled = false;
-    const cached = getCachedTickerData<{ events?: TickerEvent[] }>();
-    if (cached) {
-      setEvents((cached.events || []).map((event) => ({
-        id: toText(event.id),
-        title: toText(event.title) || "Untitled Event",
-        startDate: cleanDateOnly(event.startDate),
-        endDate: cleanDateOnly(event.endDate || event.startDate),
-        city: toText(event.city),
-      })).filter((event) => event.id && event.startDate));
-      setStatus("ready");
-      return;
-    }
-
     setStatus("loading");
-    getOrFetchTickerData<{ events?: TickerEvent[] }>(async () => {
-      const response = await fetch("/api/ticker-events", { cache: "force-cache" });
-        if (!response.ok) throw new Error("Unable to load ticker events.");
-      return response.json() as Promise<{ events?: TickerEvent[] }>;
-    })
+    getOrFetchTickerData(fetchTickerEvents)
       .then((data) => {
         if (cancelled) return;
         setEvents((data.events || []).map((event) => ({
