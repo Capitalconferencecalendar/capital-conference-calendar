@@ -1,6 +1,5 @@
 "use client";
 
-import { FormEvent, useState } from "react";
 import Link from "next/link";
 import AppShell from "../components/AppShell";
 import type { PublicTickerEvent } from "../../lib/publicTickerEvents";
@@ -72,20 +71,6 @@ export default function SubscribePageClient({
 }: {
   tickerEvents?: PublicTickerEvent[];
 }) {
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState<"idle" | "success">("idle");
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setStatus("success");
-    setEmail("");
-    setCompany("");
-    setRole("");
-  };
-
   return (
     <AppShell active="subscribe" tickerEvents={tickerEvents}>
       <div style={{ maxWidth: "1180px", margin: "0 auto", padding: "26px 10px 72px", display: "grid", gap: "22px" }}>
@@ -98,14 +83,11 @@ export default function SubscribePageClient({
               Stay close to the conference calendar.
             </h1>
             <p style={{ margin: "18px 0 0", color: "#d9e8fb", fontSize: "19px", lineHeight: 1.42, fontWeight: 650, maxWidth: "760px" }}>
-              Receive curated updates on upcoming capital markets conferences, investor events, active market weeks, and conference coverage.
+              Weekly briefing signups are currently unavailable.
             </p>
             <p style={{ margin: "12px 0 0", color: "#a9bfd8", fontSize: "15px", lineHeight: 1.55, maxWidth: "760px" }}>
-              The briefing is designed as a light signal layer for people tracking where market attention, issuer access, and conference activity are building.
+              Explore upcoming capital markets conferences, investor events and active market weeks in Discovery.
             </p>
-            <button type="button" onClick={() => document.getElementById("subscribe-email-field")?.focus()} style={{ marginTop: "22px", height: "44px", padding: "0 18px", borderRadius: "12px", border: "1px solid rgba(96,165,250,0.45)", background: "linear-gradient(180deg, #3b82f6, #2563eb)", color: "#ffffff", fontSize: "14px", fontWeight: 900, cursor: "pointer" }}>
-              Subscribe to Weekly Briefing
-            </button>
           </div>
 
           <div style={{ background: "linear-gradient(180deg, rgba(10,24,52,0.96), rgba(4,14,34,0.98))", border: "1px solid rgba(130,180,255,0.16)", borderRadius: "24px", padding: "18px", boxShadow: "0 20px 50px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.05)" }}>
@@ -136,52 +118,6 @@ export default function SubscribePageClient({
           <ReceiveCard title="Upcoming Conferences" copy="A weekly snapshot of notable upcoming investor and capital markets events." icon="calendar" accent="#63A4FF" />
           <ReceiveCard title="Hot Weeks & Clusters" copy="Monitor periods of elevated conference activity and overlapping event concentration." icon="signal" accent="#FFB357" />
           <ReceiveCard title="Market Coverage Updates" copy="Stay informed as new conferences and organizers are added to the platform." icon="mail" accent="#4EE3C1" />
-        </section>
-
-        <section style={{ background: "linear-gradient(180deg, rgba(8,31,55,0.96), rgba(5,20,36,0.98))", border: "1px solid rgba(107,157,210,0.24)", borderRadius: "22px", padding: "24px", boxShadow: "0 18px 40px rgba(0,0,0,0.18)" }}>
-          {status === "success" ? (
-            <div style={{ textAlign: "center", display: "grid", gap: "8px" }}>
-              <h2 style={{ margin: 0, color: "#ffffff", fontSize: "30px", lineHeight: 1.1 }}>Subscription confirmed</h2>
-              <p style={{ margin: 0, color: "#c8d8ec", fontSize: "15px", lineHeight: 1.6 }}>
-                You&apos;ll begin receiving the weekly Capital Conference Database briefing shortly.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={submit} style={{ maxWidth: "760px", margin: "0 auto", display: "grid", gap: "14px" }}>
-              <div style={{ textAlign: "center" }}>
-                <h2 style={{ margin: "0 0 6px", color: "#ffffff", fontSize: "28px", lineHeight: 1.1 }}>Subscribe to Weekly Briefing</h2>
-                <div style={{ color: "#c8d8ec", fontSize: "14.5px", lineHeight: 1.45 }}>
-                  Join the briefing list for concise conference calendar updates.
-                </div>
-              </div>
-              <div className="ccc-submit-fields" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px" }}>
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <label htmlFor="subscribe-email-field" style={{ display: "block", color: "#dbeafe", fontSize: "13px", fontWeight: 800, marginBottom: "6px" }}>
-                    Email Address
-                  </label>
-                  <input id="subscribe-email-field" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: "100%", height: "48px", borderRadius: "12px", border: "1px solid rgba(96,165,250,0.4)", backgroundColor: "rgba(8,22,48,0.88)", padding: "0 14px", fontSize: "15px", color: "#dbeafe", outline: "none", boxSizing: "border-box" }} />
-                </div>
-                <div>
-                  <label style={{ display: "block", color: "#dbeafe", fontSize: "13px", fontWeight: 800, marginBottom: "6px" }}>
-                    Company
-                  </label>
-                  <input value={company} onChange={(e) => setCompany(e.target.value)} style={{ width: "100%", height: "42px", borderRadius: "10px", border: "1px solid rgba(120,160,255,0.22)", backgroundColor: "rgba(8,22,48,0.72)", padding: "0 12px", fontSize: "15px", color: "#dbeafe", outline: "none", boxSizing: "border-box" }} />
-                </div>
-                <div>
-                  <label style={{ display: "block", color: "#dbeafe", fontSize: "13px", fontWeight: 800, marginBottom: "6px" }}>
-                    Role
-                  </label>
-                  <input value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "100%", height: "42px", borderRadius: "10px", border: "1px solid rgba(120,160,255,0.22)", backgroundColor: "rgba(8,22,48,0.72)", padding: "0 12px", fontSize: "15px", color: "#dbeafe", outline: "none", boxSizing: "border-box" }} />
-                </div>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-                <div style={{ fontSize: "12px", color: "#8fb3d7" }}>No spam. Unsubscribe at any time.</div>
-                <button type="submit" style={{ height: "48px", borderRadius: "12px", border: "1px solid rgba(96,165,250,0.45)", background: "linear-gradient(180deg, #3b82f6, #2563eb)", color: "#ffffff", padding: "0 18px", fontSize: "15px", fontWeight: 900, cursor: "pointer" }}>
-                  Subscribe to Weekly Briefing
-                </button>
-              </div>
-            </form>
-          )}
         </section>
 
         <section style={{ borderRadius: "22px", background: "linear-gradient(180deg, rgba(8,31,55,0.9), rgba(4,14,32,0.96))", border: "1px solid rgba(107,157,210,0.2)", padding: "22px", textAlign: "center" }}>

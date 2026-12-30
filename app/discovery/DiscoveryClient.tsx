@@ -1436,7 +1436,6 @@ export default function EventsClient({
   const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
   const [detailExpanded, setDetailExpanded] = useState(false);
   const [expandedRelatedGroups, setExpandedRelatedGroups] = useState<Record<string, boolean>>({});
-  const subscribeEmailRef = useRef<HTMLInputElement | null>(null);
   const submitUrlRef = useRef<HTMLInputElement | null>(null);
   const [submitForm, setSubmitForm] = useState({
     url: "",
@@ -5229,14 +5228,14 @@ useEffect(() => {
                   {dashboardMode === "contact"
                     ? "Contact Capital Conference Database"
                     : dashboardMode === "subscribe"
-                      ? "Subscribe to Conference Updates"
+                      ? "Weekly Conference Briefing"
                       : "Capital Conference Database"}
                 </div>
                 <div style={{ color: "rgba(220,230,255,.88)", marginTop: "8px", fontSize: "16px", lineHeight: 1.38, maxWidth: "700px" }}>
                   {dashboardMode === "contact"
                     ? "Connect with the Capital Conference Database team for platform support, conference submissions, data questions, workflow assistance, and partnership inquiries."
                     : dashboardMode === "subscribe"
-                      ? "Receive curated updates on upcoming capital markets conferences, investor events, active market weeks, and new conference coverage."
+                      ? "Weekly briefing signups are currently unavailable."
                       : "A live intelligence workspace for capital markets conferences, investor events, and market activity across North America."}
                 </div>
                 <div style={{ color: "rgba(170,190,225,.82)", marginTop: "6px", fontSize: "14px", lineHeight: 1.42, maxWidth: "700px" }}>
@@ -5252,7 +5251,7 @@ useEffect(() => {
                   {(dashboardMode === "contact"
                     ? ["SUPPORT ONLINE", "24 HOUR RESPONSE", "NEW YORK BASED"]
                     : dashboardMode === "subscribe"
-                      ? ["WEEKLY BRIEFING", "MARKET ACTIVITY UPDATES", "FREE SUBSCRIPTION"]
+                      ? ["WEEKLY BRIEFING", "MARKET ACTIVITY UPDATES", "SIGNUPS UNAVAILABLE"]
                       : infoDashboardMode === "submit"
                         ? ["URL REQUIRED", "REVIEWED BY CCC", "COVERAGE EXPANDING"]
                         : ["LIVE INDEX", "FEED SYSTEM ONLINE", "COVERAGE EXPANDING"]).map((pill) => (
@@ -5392,38 +5391,18 @@ useEffect(() => {
               <div>
                 <div style={{ color: "#e7f1ff", fontWeight: 760, fontSize: "14px", marginBottom: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <span style={{ width: "16px", height: "16px", borderRadius: "999px", background: "rgba(45,212,191,0.24)", border: "1px solid rgba(45,212,191,0.4)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "10px" }}>◈</span>
-                  {dashboardMode === "contact" ? "Support Categories" : dashboardMode === "subscribe" ? "Subscribe to Weekly Briefing" : infoDashboardMode === "submit" ? "Submit Conference URL" : "Conference Coverage"}
+                  {dashboardMode === "contact" ? "Support Categories" : dashboardMode === "subscribe" ? "Weekly Briefing" : infoDashboardMode === "submit" ? "Submit Conference URL" : "Conference Coverage"}
                 </div>
                 <div style={{ color: "#a9c4e2", fontSize: "11px", marginBottom: "7px" }}>
                   {dashboardMode === "contact"
                     ? "CCC supports platform users, conference organizers, investors, and market participants across multiple workflows."
                     : dashboardMode === "subscribe"
-                      ? "Enter your email to receive conference updates and market activity highlights."
+                      ? "Weekly briefing signups are currently unavailable."
                       : infoDashboardMode === "submit"
                         ? "Submit a conference website link for review, verification, and potential inclusion in the platform."
                         : "CCC tracks investor and capital markets activity across public and private markets."}
                 </div>
-                {dashboardMode === "subscribe" ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (subscribeEmailRef.current) subscribeEmailRef.current.focus();
-                    }}
-                    style={{ display: "grid", gap: "8px" }}
-                  >
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px" }}>
-                      <input type="text" placeholder="First Name" style={{ height: "34px", borderRadius: "8px", border: "1px solid rgba(120,160,255,.22)", background: "rgba(8,22,48,.72)", color: "#dbeafe", padding: "0 10px", fontSize: "12px", outline: "none" }} />
-                      <input type="text" placeholder="Last Name" style={{ height: "34px", borderRadius: "8px", border: "1px solid rgba(120,160,255,.22)", background: "rgba(8,22,48,.72)", color: "#dbeafe", padding: "0 10px", fontSize: "12px", outline: "none" }} />
-                    </div>
-                    <input ref={subscribeEmailRef} type="email" placeholder="Email Address" style={{ height: "34px", borderRadius: "8px", border: "1px solid rgba(120,160,255,.22)", background: "rgba(8,22,48,.72)", color: "#dbeafe", padding: "0 10px", fontSize: "12px", outline: "none" }} />
-                    <input type="text" placeholder="Company (optional)" style={{ height: "34px", borderRadius: "8px", border: "1px solid rgba(120,160,255,.22)", background: "rgba(8,22,48,.72)", color: "#dbeafe", padding: "0 10px", fontSize: "12px", outline: "none" }} />
-                    <input type="text" placeholder="Role (optional)" style={{ height: "34px", borderRadius: "8px", border: "1px solid rgba(120,160,255,.22)", background: "rgba(8,22,48,.72)", color: "#dbeafe", padding: "0 10px", fontSize: "12px", outline: "none" }} />
-                    <button type="submit" style={{ height: "36px", borderRadius: "9px", border: "1px solid rgba(96,165,250,0.45)", background: "linear-gradient(180deg, rgba(44,107,255,0.92), rgba(36,88,216,0.92))", color: "#fff", fontWeight: 700, fontSize: "12px", cursor: "pointer" }}>
-                      Subscribe to Weekly Briefing
-                    </button>
-                    <div style={{ color: "#8fb3d7", fontSize: "10px" }}>No spam. Unsubscribe anytime.</div>
-                  </form>
-                ) : infoDashboardMode === "submit" ? (
+                {dashboardMode === "subscribe" ? null : infoDashboardMode === "submit" ? (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -5488,7 +5467,7 @@ useEffect(() => {
               <div>
                 <div style={{ color: "#e7f1ff", fontWeight: 760, fontSize: "14px", marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <span style={{ width: "16px", height: "16px", borderRadius: "999px", background: "rgba(96,165,250,0.22)", border: "1px solid rgba(96,165,250,0.4)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "10px" }}>▣</span>
-                  {dashboardMode === "contact" ? "Office & Response Snapshot" : dashboardMode === "subscribe" ? "What You'll Receive" : infoDashboardMode === "submit" ? "What qualifies?" : "Coverage Snapshot"}
+                  {dashboardMode === "contact" ? "Office & Response Snapshot" : dashboardMode === "subscribe" ? "Briefing Preview" : infoDashboardMode === "submit" ? "What qualifies?" : "Coverage Snapshot"}
                 </div>
                 {(dashboardMode === "contact"
                   ? [

@@ -218,7 +218,7 @@ export default function AppShell({
             }}
           >
             <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
-              Get new conferences and updates delivered to your inbox through the existing weekly briefing.
+              Weekly briefing signups are currently unavailable.
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700 }}>
               © 2026 Capital Conference Database
