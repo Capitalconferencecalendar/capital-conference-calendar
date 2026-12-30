@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupScheduleRows, nextScheduledEventDate, overlappingScheduleEvents, scheduleDateLabel } from "../lib/schedulePresentation.ts";
+import { groupScheduleRows, nextScheduledEvent, nextScheduledEventDate, overlappingScheduleEvents, scheduleDateLabel, scheduledEventRange, scheduledStartsIn30Days } from "../lib/schedulePresentation.ts";
 import { eventIntelligenceRead } from "../lib/internalMarketIntelligence.ts";
 
 const event = (id, startDate, endDate = startDate) => ({ id, title: id, startDate, endDate });
@@ -19,6 +19,48 @@ test("next scheduled event ignores past and invalid dates with stable ordering",
     event("past", "2026-12-09"), event("later", "2026-12-15"), event("next", "2026-12-10"), event("invalid", "2026-02-30"),
   ], "2026-12-10"), "2026-12-10");
   assert.equal(nextScheduledEventDate([event("past", "2026-12-09")], "2026-12-10"), null);
+});
+
+test("Workspace picks the same conference date as the rail and follows membership changes", () => {
+  const today = "2027-01-05";
+  const first = event("Alpha", today, "2027-01-08");
+  const second = event("Beta", today);
+  const later = event("Later", "2027-01-11");
+  const schedule = [later, event("Past", "2027-01-04"), second];
+  assert.equal(nextScheduledEvent(schedule, today), second);
+  assert.equal(nextScheduledEvent([...schedule, first], today), first);
+  assert.equal(nextScheduledEventDate([...schedule, first], today), first.startDate);
+  assert.equal(nextScheduledEvent(schedule.slice(0, 2), today), later);
+  assert.equal(nextScheduledEvent([], today), null);
+  assert.equal(nextScheduledEvent([event("Past", "2027-01-04")], today), null);
+});
+
+test("30-day window includes today through day 29, even across the year boundary", () => {
+  const schedule = [
+    event("past", "2026-12-28"), event("ongoing", "2026-12-29", "2027-01-02"),
+    event("today", "2026-12-30"), event("last", "2027-01-28", "2027-02-02"), event("outside", "2027-01-29"),
+  ];
+  assert.equal(scheduledStartsIn30Days(schedule, "2026-12-30"), 2);
+  assert.equal(scheduledStartsIn30Days(schedule.slice(-1), "2026-12-30"), 0);
+  assert.equal(scheduledStartsIn30Days(schedule.slice(-1), "2026-12-31"), 1);
+});
+
+test("30-day window counts distinct schedule IDs and distinguishes missing data from zero", () => {
+  const today = "2028-02-01";
+  const a = event("A", "2028-02-29");
+  const b = event("B", "2028-02-29");
+  assert.equal(scheduledStartsIn30Days([a, a, b, event("outside", "2028-03-02")], today), 2);
+  assert.equal(scheduledStartsIn30Days([a], today), 1);
+  assert.equal(scheduledStartsIn30Days([], today), 0);
+  assert.equal(scheduledStartsIn30Days([event("missing", "")], today), null);
+});
+
+test("Workspace ranges preserve calendar dates across months and years", () => {
+  const label = (start, end) => scheduledEventRange(event("event", start, end)).replace(/\s*–\s*/g, "–");
+  assert.equal(label("2027-01-03", "2027-01-05"), "Jan 3–5, 2027");
+  assert.equal(label("2027-01-03", ""), "Jan 3, 2027");
+  assert.equal(label("2027-01-31", "2027-02-01"), "Jan 31–Feb 1, 2027");
+  assert.equal(label("2026-12-31", "2027-01-01"), "Dec 31, 2026–Jan 1, 2027");
 });
 
 test("overlaps include same day and an inclusive end boundary", () => {

@@ -28,10 +28,35 @@ export function scheduleDateLabel(startDate: string, endDate: string) {
   return `${weekdayRange} · ${startLabel}–${endLabel}`;
 }
 
-export function nextScheduledEventDate(events: DatedScheduleEvent[], today: string) {
+export function nextScheduledEvent(events: DatedScheduleEvent[], today: string) {
   return events
     .filter((event) => validDate(event.startDate) && event.startDate >= today)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))[0]?.startDate ?? null;
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+export function nextScheduledEventDate(events: DatedScheduleEvent[], today: string) {
+  return nextScheduledEvent(events, today)?.startDate ?? null;
+}
+
+export function scheduledStartsIn30Days(events: DatedScheduleEvent[], today: string) {
+  // Advance the date-only boundary independently of local daylight-saving changes.
+  const end = new Date(`${today}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 30);
+  const exclusiveEnd = end.toISOString().slice(0, 10);
+  const ids = new Set<string>();
+  for (const { id, startDate } of events) {
+    if (!validDate(startDate)) return null;
+    if (startDate >= today && startDate < exclusiveEnd) ids.add(id);
+  }
+  return ids.size;
+}
+
+export function scheduledEventRange(event: DatedScheduleEvent) {
+  const range = dateRange(event);
+  if (!range) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  }).formatRange(new Date(range.start), new Date(range.end));
 }
 
 export function overlappingScheduleEvents<T extends DatedScheduleEvent>(event: T, scheduled: T[]): T[] {

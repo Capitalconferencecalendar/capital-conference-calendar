@@ -23,7 +23,7 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { excludeProcessedSelection } from "../../lib/selectionMembership";
 import { promoteTrackedEvent } from "../../lib/supabase/promoteTrackedEvent";
-import { overlappingScheduleEvents, scheduleDateLabel } from "../../lib/schedulePresentation";
+import { nextScheduledEvent, overlappingScheduleEvents, scheduleDateLabel, scheduledEventRange, scheduledStartsIn30Days } from "../../lib/schedulePresentation";
 import { scheduleIntelligenceDetails, scheduleOverlapTimeline } from "../../lib/scheduleIntelligencePresentation";
 import { CALENDAR_STATUS_CHANGED_EVENT, notifyCalendarStatusChanged, openCalendarSubscription, openListCalendarSubscription } from "../../lib/calendarSubscriptionClient";
 import styles from "./MyViewClient.module.css";
@@ -234,7 +234,7 @@ function mostCommonScheduledValue(events: DiscoveryEvent[], field: "conferenceTy
   return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))[0]?.label || "—";
 }
 
-type SnapshotIconKind = "schedule" | "lists" | "views" | "bookmark" | "next" | "city" | "category" | "audience" | "sector";
+type SnapshotIconKind = "schedule" | "lists" | "views" | "bookmark" | "window" | "city" | "category" | "audience" | "sector";
 
 type CalendarStatusResponse = {
   recentActivityDays: number;
@@ -329,10 +329,10 @@ function CalendarActivityIndicator({ kind, status }: { kind: "schedule" | "views
 function SnapshotIcon({ kind }: { kind: SnapshotIconKind }) {
   const common = { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   if (kind === "schedule") return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M8 15h3M14 15h2" /></svg>;
+  if (kind === "window") return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18M7 15h10M7 14v2M17 14v2" /></svg>;
   if (kind === "lists") return <svg {...common}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>;
   if (kind === "views") return <svg {...common}><path d="M5 3h10l4 4v14H5zM15 3v5h4M9 13h6M9 17h4" /></svg>;
   if (kind === "bookmark") return <svg {...common}><path d="M5 3h14v18l-7-4-7 4V3Z" /></svg>;
-  if (kind === "next") return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
   if (kind === "city") return <svg {...common}><path d="M12 22s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" /><circle cx="12" cy="11" r="2.8" /></svg>;
   if (kind === "category") return <svg {...common}><path d="M3 3v18h18M7 15v3M12 10v8M17 6v12" /></svg>;
   if (kind === "audience") return <svg {...common}><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="10" cy="7" r="3" /></svg>;
@@ -803,7 +803,7 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
     catch { setParticipationError("Could not remove this event from the list. It remains in Schedule."); }
     finally { setActionBusy(false); }
   };
-  const { topCity, topCategory, topAudience, topSector, nextEvent } = useMemo(() => {
+  const { topCity, topCategory, topAudience, topSector } = useMemo(() => {
     const scheduledEvents = detailRows.flatMap(({ event }) => event ? [event] : []);
     const cityCounts = new Map<string, { label: string; count: number }>();
     for (const event of scheduledEvents) {
@@ -815,18 +815,11 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
       cityCounts.set(key, { label, count: (cityCounts.get(key)?.count || 0) + 1 });
     }
     const topCity = [...cityCounts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))[0]?.label || "—";
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const upcoming = scheduledEvents
-      .map((event) => ({ event, date: new Date(`${event.startDate}T00:00:00`) }))
-      .filter(({ date }) => !Number.isNaN(date.getTime()) && date >= today)
-      .sort((a, b) => a.date.getTime() - b.date.getTime() || a.event.title.localeCompare(b.event.title) || a.event.id.localeCompare(b.event.id))[0];
     return {
       topCity,
       topCategory: mostCommonScheduledValue(scheduledEvents, "conferenceType"),
       topAudience: mostCommonScheduledValue(scheduledEvents, "targetAudience"),
       topSector: mostCommonScheduledValue(scheduledEvents, "industry"),
-      nextEvent: upcoming ? upcoming.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—",
     };
   }, [detailRows]);
   const countLabel = (status: string, count: number, noun: string) => status === "loading" ? "Loading..." : status === "error" ? "Unavailable" : `${count} ${noun}`;
@@ -834,11 +827,38 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
   const derivedStatsReady = scheduleStatus === "ready" && (!eventIds.length || detailStatus === "ready");
   const derivedStatsLoading = scheduleStatus === "loading" || (scheduleStatus === "ready" && eventIds.length > 0 && (detailStatus === "idle" || detailStatus === "loading"));
   const derivedValue = (value: string) => derivedStatsReady ? value : derivedStatsLoading ? "…" : "—";
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(() => setNow(new Date()), midnight.getTime() - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [now]);
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const { upcoming, windowCount } = useMemo(() => {
+    const loading = { upcoming: "Loading your schedule...", windowCount: "…" };
+    const unavailable = { upcoming: "Conference details unavailable.", windowCount: "—" };
+    if (scheduleStatus === "loading") return loading;
+    if (scheduleStatus !== "ready" || scheduleError) return { upcoming: "Schedule information unavailable.", windowCount: "—" };
+    if (!detailRows.length) return { upcoming: "No upcoming events scheduled.", windowCount: "0" };
+    if (detailStatus === "error") return unavailable;
+    // Only Schedule IDs qualify. A newly added list card may already have approved details.
+    const events = detailRows.map(({ id, event }) => event ?? listDetails.get(id)).filter((event): event is DiscoveryEvent => !!event);
+    const incomplete = events.length < detailRows.length;
+    if (incomplete && detailStatus !== "ready") return loading;
+    const next = nextScheduledEvent(events, today);
+    const count = incomplete ? null : scheduledStartsIn30Days(events, today);
+    if (!next && count === null) return unavailable;
+    return {
+      upcoming: next ? { id: next.id, title: next.title, date: scheduledEventRange(next) } : "No upcoming events scheduled.",
+      windowCount: count === null ? "—" : String(count),
+    };
+  }, [scheduleStatus, scheduleError, detailStatus, detailRows, listDetails, today]);
   const activityStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
     { label: "Scheduled Events", value: scheduleStatus === "ready" ? String(eventIds.length) : scheduleStatus === "loading" ? "…" : "—", icon: "schedule", accent: "#38bdf8" },
     { label: "Lists", value: listsStatus === "ready" ? String(lists.length) : listsStatus === "loading" ? "…" : "—", icon: "lists", accent: "#2dd4bf" },
     { label: "Saved Filter Sets", value: viewsStatus === "ready" ? String(views.length) : viewsStatus === "loading" ? "…" : "—", icon: "views", accent: "#a78bfa" },
-    { label: "Next Event", value: derivedValue(nextEvent), icon: "next", accent: "#fbbf24" },
+    { label: "30-Day Window", value: windowCount, icon: "window", accent: "#fbbf24" },
   ];
   const profileStats: { label: string; value: string; icon: SnapshotIconKind; accent: string }[] = [
     { label: "Top City", value: derivedValue(topCity), icon: "city", accent: "#60a5fa" },
@@ -901,13 +921,23 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
             <div className={styles.eyebrow}>Personal Conference Workspace</div>
-            <h1 className={styles.heading}>{fullName || "Private Workspace"}</h1>
-            {(company || fullName) && (
-              <p className={styles.identity}>
-                {company && <span className={styles.company}>{company}</span>}
-                {fullName && <span className={styles.privacy}>Private Workspace</span>}
-              </p>
-            )}
+            <h1 className={styles.heading}>{fullName || "Your Workspace"}</h1>
+            {company && <p className={styles.company}>{company}</p>}
+            <div className={styles.nextEvent} aria-live="polite" aria-atomic="true">
+              <SnapshotIcon kind="schedule" />
+              <span>
+                {typeof upcoming === "string" ? upcoming : (
+                  <>
+                    Next scheduled event:{" "}
+                    <Link href={`/discovery?schedule=1&eventId=${encodeURIComponent(upcoming.id)}`} prefetch={false}
+                      onClick={() => trackWebsiteActivity("conference_details_open", { eventId: upcoming.id })}>
+                      {upcoming.title}
+                    </Link>
+                    &nbsp;· <span className={styles.eventRange}>{upcoming.date}</span>
+                  </>
+                )}
+              </span>
+            </div>
           </div>
         </header>
         <div className={styles.snapshot} aria-label="Personal Schedule Snapshot">
@@ -917,7 +947,7 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
                 <div className={styles.snapshotItem} key={label}>
                   <span className={styles.snapshotIcon} style={{ color: accent }}><SnapshotIcon kind={icon} /></span>
                   <span className={styles.snapshotLabel}>{label}</span>
-                  <strong className={index === 0 && label !== "Next Event" ? `${styles.snapshotValue} ${styles.snapshotValueNumeric}` : styles.snapshotValue} title={value}>{value}</strong>
+                  <strong className={index === 0 ? `${styles.snapshotValue} ${styles.snapshotValueNumeric}` : styles.snapshotValue} title={value}>{value}</strong>
                 </div>
               ))}
             </div>
