@@ -107,12 +107,13 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
       </div>
       <div style={{ color: "#dbeafe", fontSize: "14px", overflowWrap: "anywhere" }}>{email}</div>
       {passwordNotice}
-      {!profile || params?.setup === "failed" ? (
+      {access?.status === "suspended" ? (
+        <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>This account is currently unavailable. Contact CCC support.</p>
+      ) : !profile || params?.setup === "failed" ? (
         <p role="alert" style={{ color: "#fca5a5", margin: 0, fontSize: "13px" }}>
           Your account is signed in, but profile setup did not finish. Sign out and sign in again to retry.
         </p>
       ) : null}
-      {access?.status === "suspended" ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>This account is currently unavailable. Contact CCC support.</p> : null}
       {!access ? <p role="alert" style={{ color: "#fca5a5", margin: 0 }}>Account setup is incomplete. Contact CCC support.</p> : null}
       {needsAcceptance ? (
         legal ? <LegalAcceptanceForm legal={legal} /> : <p role="status" style={{ color: "#fcd34d", margin: 0 }}>The Terms and Privacy Policy are being prepared. Your workspace data remains saved.</p>
