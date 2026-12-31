@@ -51,7 +51,7 @@ test("Filtered View feed tracks links while anonymous builder remains unchanged"
   const query = parseDiscoveryFilters(new URLSearchParams(), true);
   const original = buildFilteredCalendar([event], query);
   const tracked = buildFilteredCalendar([event], query, "Test", new Date("2026-12-20T00:00:00Z"), tracking);
-  assert.match(tracked, /UID:rec00000000000001@capitalconferencecalendar\.com/);
+  assert.match(tracked, /UID:rec00000000000001@capitalconferencedatabase\.com/);
   assert.match(tracked.replace(/\r\n /g, ""), /View on CCC: https:\/\/ccc-development\.vercel\.app\/api\/calendar\/go\/aaaa/);
   assert.match(original, /Event Link: https:\/\/example\.org\/conference/);
   assert.doesNotMatch(original, /\/api\/calendar\/go\//);

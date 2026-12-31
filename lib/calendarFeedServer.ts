@@ -18,7 +18,8 @@ export function sameCalendarOrigin(request: Request): boolean {
 }
 
 export function calendarConfigKey(userId: string, savedViewId: string | null, queryString: string): string {
-  return createHash("sha256").update(JSON.stringify([userId, savedViewId, queryString])).digest("hex");
+  // Snapshot keys must stay byte-for-byte compatible. A linked feed follows the set, not its revision.
+  return createHash("sha256").update(JSON.stringify([userId, savedViewId, savedViewId ? "" : queryString])).digest("hex");
 }
 
 export function listCalendarConfigKey(userId: string, listId: string): string {

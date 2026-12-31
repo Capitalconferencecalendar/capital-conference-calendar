@@ -1,4 +1,5 @@
 import type { DiscoveryEvent } from "./discoveryDataset";
+import { calendarEventUid } from "./calendarEventUid.ts";
 import type { CalendarEventLinks } from "./calendarLinkTracking.ts";
 
 type CalendarEvent = Pick<DiscoveryEvent, "id" | "title" | "startDate" | "endDate" | "venue" | "city" | "state" | "country" | "organizer" | "conferenceType" | "eventFeatures" | "website" | "sourcePage" | "cccInsight">;
@@ -62,7 +63,7 @@ export function buildScheduleCalendarExport(events: CalendarEvent[], name: strin
     lines.push(
       "BEGIN:VEVENT",
       `DTSTAMP:${stamp}`,
-      foldLine(`UID:${escapeText(event.id)}@capitalconferencedatabase.com`),
+      foldLine(`UID:${escapeText(calendarEventUid(event.id))}`),
       `DTSTART;VALUE=DATE:${event.startDate.replaceAll("-", "")}`,
       `DTEND;VALUE=DATE:${end.toISOString().slice(0, 10).replaceAll("-", "")}`,
       foldLine(`SUMMARY:${escapeText(event.title)}`),

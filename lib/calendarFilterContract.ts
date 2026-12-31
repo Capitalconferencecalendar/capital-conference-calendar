@@ -13,6 +13,30 @@ const multiKeys = {
 const feedKeys = new Set([...Object.keys(multiKeys), "q", "dateRange", "fromDate", "toDate", "from", "to", "filterMode", "name", "feedKey"]);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+export type CalendarSavedView = {
+  name: string;
+  filters: DiscoveryQuery;
+  filter_mode: "and" | "or";
+  search_query: string | null;
+  from_date: string | null;
+  to_date: string | null;
+};
+
+export function savedCalendarParams(view: CalendarSavedView): URLSearchParams {
+  if (!view.filters || typeof view.filters !== "object" || Array.isArray(view.filters) ||
+      !["and", "or"].includes(view.filter_mode)) throw new Error("Invalid saved filters.");
+  for (const key of Object.values(multiKeys)) {
+    const values = view.filters[key];
+    if (values !== undefined && (!Array.isArray(values) || values.some(value => typeof value !== "string"))) {
+      throw new Error("Invalid saved filter values.");
+    }
+  }
+  return calendarFilterParams({
+    ...view.filters, q: view.search_query || "", filterMode: view.filter_mode,
+    fromDate: view.from_date || "", toDate: view.to_date || "",
+  });
+}
+
 function validDate(date: string): boolean {
   if (!datePattern.test(date)) return false;
   const parsed = new Date(`${date}T00:00:00Z`);

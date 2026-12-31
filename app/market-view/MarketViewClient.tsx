@@ -9,7 +9,8 @@ import ContextHelpIcon from "../components/platform/ContextHelpIcon";
 import { getCachedEventPage, getOrFetchEventPage, seedEventPage } from "../components/platform/eventDataCache";
 import { useEventSchedule } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
-import { useSavedViews, normalizeSavedViewFilters, type SavedViewFilters } from "../../lib/supabase/useSavedViews";
+import { useSavedViews, type SavedViewFilters } from "../../lib/supabase/useSavedViews";
+import { savedViewHref, useLoadedCalendarView } from "../../lib/useLoadedCalendarView";
 import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { accountsEnabled } from "../../lib/accountsVisibility";
@@ -703,10 +704,13 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
   const activeForecastMode = forecastModes[signalTab];
   const filterOptions = marketPage.filterOptions || initialPage.filterOptions;
   const hasActiveFilters = !isDefaultFilters(filters);
+  const [calendarViewId, setCalendarView] = useLoadedCalendarView(
+    savedViews, filters, filterMode, viewScope === "filtered" || !hasActiveFilters,
+  );
   const openMarketCalendar = (platform: "google" | "apple" | "outlook") => {
     const params = viewScope === "filtered" ? buildMarketCalendarParams(filters, filterMode) : new URLSearchParams();
     params.set("name", "Capital Conference Calendar - Market Intel");
-    void openCalendarSubscription(platform, params);
+    void openCalendarSubscription(platform, params, calendarViewId);
   };
   const displayPage = viewScope === "filtered" ? marketPage : initialPage;
   const displayAggregates = displayPage.aggregates;
@@ -996,13 +1000,13 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
     const view = savedViews.find((item) => item.id === viewId);
     if (!view) return;
     if (view.source === "discovery") {
-      window.location.assign(`/discovery?savedView=${encodeURIComponent(view.id)}`);
+      window.location.assign(savedViewHref(view));
       return;
     }
-    const restoredFilters = normalizeSavedViewFilters(view.filters);
-    setFilters(restoredFilters);
+    setCalendarView(view);
+    setFilters(view.filters);
     setFilterMode(view.filterMode);
-    setViewScope(isDefaultFilters(restoredFilters) ? "full" : "filtered");
+    setViewScope(isDefaultFilters(view.filters) ? "full" : "filtered");
   };
 
   const renameCurrentView = async (viewId: string) => {
@@ -1043,16 +1047,16 @@ export default function MarketViewClient({ initialPage }: { initialPage: MarketV
       params.delete("savedView");
       window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
       if (view.source === "discovery") {
-        window.location.assign(`/discovery?savedView=${encodeURIComponent(view.id)}`);
+        window.location.assign(savedViewHref(view));
         return;
       }
-      const restoredFilters = normalizeSavedViewFilters(view.filters);
-      setFilters(restoredFilters);
+      setCalendarView(view);
+      setFilters(view.filters);
       setFilterMode(view.filterMode);
-      setViewScope(isDefaultFilters(restoredFilters) ? "full" : "filtered");
+      setViewScope(isDefaultFilters(view.filters) ? "full" : "filtered");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadedPreferenceIdentity, savedViews, viewsStatus]);
+  }, [loadedPreferenceIdentity, savedViews, viewsStatus, setCalendarView]);
 
   return (
     <div className="v3-page">

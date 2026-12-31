@@ -19,6 +19,7 @@ import { audienceMarks, participationMarks, selectedAudienceMarks, selectedParti
 import { PlanningGlyph, PlanningMark, planningTone } from "../components/platform/SchedulePlanningMark";
 import { useMyLists } from "../../lib/supabase/useMyLists";
 import { useSavedViews } from "../../lib/supabase/useSavedViews";
+import { savedViewHref } from "../../lib/useLoadedCalendarView";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { buildSelectedEventsMailto } from "../../lib/shareSelectedEvents";
 import { excludeProcessedSelection } from "../../lib/selectionMembership";
@@ -1182,7 +1183,7 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
                   <div className={styles.savedViewMeta}>{view.source === "market-view" ? "Market Intel" : "Discovery"}{view.eventCount !== null ? ` · ${view.eventCount} events when saved` : ""}{view.createdAt ? ` · Saved ${savedDate(view.createdAt)}` : ""}</div>
                 </div>
                 <div className={styles.savedViewActions}>
-                  <Link className={styles.savedViewLoad} href={`/${view.source}?savedView=${encodeURIComponent(view.id)}`}>Load Filter Set</Link>
+                  <Link className={styles.savedViewLoad} href={savedViewHref(view)}>Load Filter Set</Link>
                   <button className={styles.savedViewDelete} type="button" aria-label={`Delete filter set ${view.name}`} title={`Delete filter set ${view.name}`} disabled={viewsBusy} onClick={() => {
                     setViewActionError("");
                     void deleteSavedView(view.id).catch((error) => setViewActionError(error instanceof Error ? error.message : "Could not delete this view. Try again."));
@@ -1224,7 +1225,7 @@ export default function MyViewClient({ fullName, company }: { fullName: string; 
             views: {
               items: views, status: viewsStatus, busy: viewsBusy,
               create: () => window.location.assign("/market-view"),
-              view: (view) => window.location.assign(`/${view.source}?savedView=${encodeURIComponent(view.id)}`),
+              view: (view) => window.location.assign(savedViewHref(view)),
               rename: renameSavedView, delete: deleteSavedView,
             },
           }}

@@ -17,7 +17,8 @@ import { buildWeeks as sharedBuildWeeks, buildCityClusters as sharedBuildCityClu
 import { getCachedEventPage, getOrFetchEventPage, seedEventPage } from "../components/platform/eventDataCache";
 import { useEventSchedule } from "../../lib/supabase/useEventSchedule";
 import { useMyLists } from "../../lib/supabase/useMyLists";
-import { useSavedViews, normalizeSavedViewFilters, type SavedViewFilters } from "../../lib/supabase/useSavedViews";
+import { useSavedViews, type SavedViewFilters } from "../../lib/supabase/useSavedViews";
+import { savedViewHref, useLoadedCalendarView } from "../../lib/useLoadedCalendarView";
 import { useWorkspaceIdentity } from "../../lib/supabase/useWorkspaceIdentity";
 import { workspacePreferenceKey } from "../../lib/supabase/workspacePreferences";
 import { useWorkspaceEventTitles } from "../../lib/useWorkspaceEventTitles";
@@ -1426,6 +1427,9 @@ export default function EventsClient({
   const [eventScheduleOpen, setEventScheduleOpen] = useState(false);
   const [scheduleManageOpen, setScheduleManageOpen] = useState(false);
   const [scheduledOnly, setScheduledOnly] = useState(false);
+  const [calendarViewId, setCalendarView] = useLoadedCalendarView(
+    savedViews, filters, filterMode, !scheduledOnly && !activeQuickView && !activeSavedListId, searchQuery, fromDate, toDate,
+  );
   const [savedConferenceListsOpen, setSavedConferenceListsOpen] = useState(false);
   const [savedMarketViewsOpen, setSavedMarketViewsOpen] = useState(false);
   const [dashboardMode, setDashboardMode] = useState<"getstarted" | "market" | "marketview" | "about" | "contact" | "legal" | "subscribe" | "submit">(initialMode);
@@ -3547,11 +3551,12 @@ useEffect(() => {
     if (!view) return;
     setActiveSavedListId(null);
     if (view.source === "market-view") {
-      window.location.assign(`/market-view?savedView=${encodeURIComponent(view.id)}`);
+      window.location.assign(savedViewHref(view));
       return;
     }
     setDashboardMode("market");
-    setFilters(normalizeSavedViewFilters(view.filters));
+    setCalendarView(view);
+    setFilters(view.filters);
     setFilterMode(view.filterMode);
     setSearchQuery(view.searchQuery);
     setFromDate(view.fromDate);
@@ -3590,7 +3595,7 @@ useEffect(() => {
   };
 
   useEffect(() => {
-    if (viewsStatus !== "ready") return;
+    if (viewsStatus !== "ready" || !urlSeeded) return;
     const params = new URLSearchParams(window.location.search);
     const viewId = params.get("savedView");
     if (!viewId) return;
@@ -3602,12 +3607,13 @@ useEffect(() => {
     params.delete("savedView");
     window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
     if (view.source === "market-view") {
-      window.location.assign(`/market-view?savedView=${encodeURIComponent(view.id)}`);
+      window.location.assign(savedViewHref(view));
       return;
     }
     setActiveSavedListId(null);
     setDashboardMode("market");
-    setFilters(normalizeSavedViewFilters(view.filters));
+    setCalendarView(view);
+    setFilters(view.filters);
     setFilterMode(view.filterMode);
     setSearchQuery(view.searchQuery);
     setFromDate(view.fromDate);
@@ -3615,7 +3621,7 @@ useEffect(() => {
     setSelectedEvents([]);
     setScheduledOnly(false);
     setActiveQuickView("");
-  }, [savedViews, viewsStatus]);
+  }, [savedViews, viewsStatus, urlSeeded, setCalendarView]);
 
   const buildSuggestedCalendarFeedName = () => {
     const parts: string[] = [];
@@ -3693,10 +3699,11 @@ useEffect(() => {
     if (feedNameValue) params.set("name", feedNameValue);
     params.set("feedKey", createCalendarFeedKey(feedNameValue || "Capital Conference Calendar - Current View", params));
 
-    void openCalendarSubscription(platform === "Google Calendar" ? "google" : platform === "Outlook" ? "outlook" : "apple", params);
+    void openCalendarSubscription(platform === "Google Calendar" ? "google" : platform === "Outlook" ? "outlook" : "apple", params, calendarViewId);
   };
 
   const openCalendarSync = (platform: "Google Calendar" | "Apple Calendar" | "Outlook") => {
+    if (calendarViewId) return launchCalendarSync(platform);
     const suggestedName = buildSuggestedCalendarFeedName();
     const customFeedName = window.prompt("Name this calendar feed", suggestedName);
     if (customFeedName === null) return;

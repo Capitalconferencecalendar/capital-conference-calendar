@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { after } from "next/server";
-import { calendarResponseHeaders, recordCalendarDelivery, sameCalendarOrigin } from "../../../../../lib/calendarFeedServer";
-import { parseDiscoveryFilters } from "../../../../../lib/calendarFilterContract";
+import { calendarResponseHeaders, calendarServiceClient, recordCalendarDelivery, sameCalendarOrigin } from "../../../../../lib/calendarFeedServer";
+import { parseDiscoveryFilters, savedCalendarParams, type CalendarSavedView } from "../../../../../lib/calendarFilterContract";
 import { buildFilteredCalendar } from "../../../../../lib/calendarIcs";
 import { calendarEventLinks } from "../../../../../lib/calendarLinkServer";
 import { getApprovedFilteredEvents } from "../../../../../lib/discoveryDataset";
@@ -11,6 +11,20 @@ import { createSupabaseServerClient } from "../../../../../lib/supabase/server";
 
 type Context = { params: Promise<{ token: string }> };
 const errorResponse = (message: string, status: number) => new Response(message, { status, headers: calendarResponseHeaders });
+
+// The token RPC has already checked suspension and revocation. Recheck the actual
+// relationship and both owners; the JSON marker alone never authorizes a view.
+async function currentView(feedId: string, viewId: string) {
+  const service = calendarServiceClient();
+  if (!service) throw new Error("Calendar lookup unavailable.");
+  const { data, error } = await service.from("calendar_feeds")
+    .select("user_id,saved_views!inner(user_id,name,filters,filter_mode,search_query,from_date,to_date)")
+    .eq("id", feedId).eq("feed_type", "filtered").eq("saved_view_id", viewId)
+    .is("revoked_at", null)
+    .maybeSingle<{ user_id: string; saved_views: CalendarSavedView & { user_id: string } }>();
+  if (error) throw new Error("Calendar lookup unavailable.");
+  return data?.user_id && data.user_id === data.saved_views?.user_id ? data.saved_views : null;
+}
 
 export async function GET(request: Request, context: Context) {
   const { token } = await context.params;
@@ -22,15 +36,26 @@ export async function GET(request: Request, context: Context) {
   });
   const { data, error } = await client.rpc("resolve_calendar_feed", { p_token: token });
   if (error) return errorResponse("Calendar feed unavailable.", 503);
-  const feed = data?.[0] as { feed_id: string; filters: { queryString?: string }; feed_name: string } | undefined;
+  const feed = data?.[0] as { feed_id: string; filters: { queryString?: string; savedViewId?: string }; feed_name: string } | undefined;
   if (!feed) return errorResponse("Not found.", 404);
 
   const started = Date.now();
   try {
-    const query = parseDiscoveryFilters(new URLSearchParams(feed.filters.queryString || ""), true);
+    let params: URLSearchParams;
+    let name = feed.feed_name;
+    if ("savedViewId" in feed.filters) {
+      const view = feed.filters.savedViewId && await currentView(feed.feed_id, feed.filters.savedViewId);
+      if (!view) return errorResponse("Not found.", 404);
+      name = view.name;
+      params = savedCalendarParams(view);
+    } else {
+      if (typeof feed.filters.queryString !== "string") return errorResponse("Not found.", 404);
+      params = new URLSearchParams(feed.filters.queryString);
+    }
+    const query = parseDiscoveryFilters(params, true);
     const events = await getApprovedFilteredEvents(query);
     const links = await calendarEventLinks(request, "filtered", feed.feed_id, events);
-    const content = buildFilteredCalendar(events, query, feed.feed_name, new Date(), links);
+    const content = buildFilteredCalendar(events, query, name, new Date(), links, feed.filters.savedViewId ? feed.feed_id : undefined);
     after(() => recordCalendarDelivery("filtered", feed.feed_id, true, "200", events.length, Date.now() - started));
     return new Response(content, {
       headers: { ...calendarResponseHeaders, "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="capital-conference-calendar.ics"' },

@@ -3,6 +3,7 @@ import test from "node:test";
 import { buildFilteredCalendar, calendarFeedIdentity } from "../lib/calendarIcs.ts";
 import { parseDiscoveryFilters } from "../lib/calendarFilterContract.ts";
 import { filterEvents } from "../lib/eventFilters.ts";
+import { buildScheduleCalendarExport } from "../lib/scheduleCalendarExport.ts";
 
 const today = new Date("2026-12-12T12:00:00Z");
 const base = { id: "rec00000000000001", title: "Capital & Markets, Boston", startDate: "2026-12-20", endDate: "2026-12-21", city: "Boston", state: "MA", country: "US", region: "Northeast", venue: "Harbor Center", website: "https://example.com/event", organizer: "ACME, Inc.", conferenceType: "Investor Conference", industry: "Energy", investmentFocus: "Growth", targetAudience: "Investors", companyParticipants: "Public Companies", eventFeatures: "Networking", accessModel: "Open", marketCap: "Small", format: "In Person" };
@@ -20,9 +21,19 @@ function uids(content) { return [...unfold(content).matchAll(/^UID:([^\r\n]+)$/g
 test("ICS event IDs match the full page-filter result, not pagination", () => {
   for (const search of ["", "city=Boston%2C+MA", "industry=Biotechnology", "industry=Biotechnology&state=MA&filterMode=or", "dateRange=next30", "q=Capital+%26+Markets"]) {
     const { selected, content } = feed([base, other], search);
-    assert.deepEqual(uids(content), selected.map((event) => `${event.id}@capitalconferencecalendar.com`));
+    assert.deepEqual(uids(content), selected.map((event) => `${event.id}@capitalconferencedatabase.com`));
     assert.match(content, /^BEGIN:VCALENDAR\r\nVERSION:2.0/);
     assert.match(content, /END:VCALENDAR\r\n$/);
+  }
+});
+
+test("Schedule, List and Filtered View identify the same event by record ID alone", () => {
+  for (const event of [base, { ...base, title: "New", organizer: "Changed", startDate: "2026-12-22", endDate: "2026-12-23" }]) {
+    const expected = [`${base.id}@capitalconferencedatabase.com`];
+    assert.deepEqual(uids(feed([event]).content), expected);
+    for (const kind of ["My Schedule", "List"]) {
+      assert.deepEqual(uids(buildScheduleCalendarExport([event], kind, today, kind).content), expected);
+    }
   }
 });
 

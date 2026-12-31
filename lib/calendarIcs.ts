@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { calendarEventUid } from "./calendarEventUid.ts";
 import { calendarFilterParams } from "./calendarFilterContract.ts";
 import type { CalendarEventLinks } from "./calendarLinkTracking.ts";
 import type { DiscoveryEvent, DiscoveryQuery } from "./discoveryDataset";
@@ -30,12 +31,13 @@ export function calendarFeedIdentity(query: DiscoveryQuery): string {
   return `ccc-${createHash("sha256").update(calendarFilterParams(query).toString()).digest("hex").slice(0, 24)}`;
 }
 
-export function buildFilteredCalendar(events: DiscoveryEvent[], query: DiscoveryQuery, name = "Capital Conference Calendar", now = new Date(), links?: CalendarEventLinks): string {
+export function buildFilteredCalendar(events: DiscoveryEvent[], query: DiscoveryQuery, name = "Capital Conference Calendar", now = new Date(), links?: CalendarEventLinks, linkedFeedId?: string): string {
+  const identity = linkedFeedId ? `ccc-${createHash("sha256").update(linkedFeedId).digest("hex").slice(0, 24)}` : calendarFeedIdentity(query);
   const dtstamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Capital Conference Calendar//EN",
     "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    fold(`X-WR-RELCALID:${escapeText(calendarFeedIdentity(query))}`),
+    fold(`X-WR-RELCALID:${identity}`),
     fold(`X-WR-CALNAME:${escapeText(name)}`),
   ];
   for (const event of events) {
@@ -43,7 +45,7 @@ export function buildFilteredCalendar(events: DiscoveryEvent[], query: Discovery
     const tracked = links?.get(event.id);
     const url = tracked?.official || event.website || event.sourcePage || "https://capitalconferencedatabase.com";
     const description = [event.organizer && `Organizer: ${event.organizer}`, event.conferenceType && `Conference Type: ${event.conferenceType}`, event.industry && `Industry: ${event.industry}`, `Event Link: ${url}`, tracked?.ccc && `View on CCC: ${tracked.ccc}`].filter(Boolean).join("\n");
-    lines.push("BEGIN:VEVENT", `DTSTAMP:${dtstamp}`, fold(`UID:${event.id}@capitalconferencecalendar.com`), fold(`SUMMARY:${escapeText(event.title)}`),
+    lines.push("BEGIN:VEVENT", `DTSTAMP:${dtstamp}`, fold(`UID:${escapeText(calendarEventUid(event.id))}`), fold(`SUMMARY:${escapeText(event.title)}`),
       `DTSTART;VALUE=DATE:${event.startDate.replaceAll("-", "")}`,
       `DTEND;VALUE=DATE:${nextDate(event.endDate || event.startDate)}`);
     if (location) lines.push(fold(`LOCATION:${escapeText(location)}`));

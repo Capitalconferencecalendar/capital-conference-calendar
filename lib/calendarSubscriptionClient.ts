@@ -59,7 +59,7 @@ export async function openCalendarSubscription(provider: Provider, params: URLSe
     const response = await fetch("/api/calendar/feeds", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ queryString: params.toString(), savedViewId }),
+      body: JSON.stringify(savedViewId ? { savedViewId } : { queryString: params.toString() }),
       cache: "no-store",
     });
     if (!response.ok) throw new Error("Calendar feed creation failed");
