@@ -1,5 +1,4 @@
 import type { NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import { updateSupabaseSession } from "./lib/supabase/proxy";
 import { getSupabaseConfig } from "./lib/supabase/config";
@@ -41,7 +40,10 @@ export async function proxy(request: NextRequest) {
     && request.headers.get("origin") === request.nextUrl.origin)
     return withNoindex(NextResponse.next({ request }));
   if (path === "/") return withNoindex(NextResponse.next({ request }));
-  if (isAuthEntry(path)) return withNoindex(await updateSupabaseSession(request));
+  if (isAuthEntry(path)) {
+    const entry = path === "/account/sign-in" || path === "/account/create";
+    return withNoindex((await updateSupabaseSession(request, entry)).response);
+  }
   if ((path === "/legal/terms" || path === "/legal/privacy")
     && request.nextUrl.hostname === "ccc-development.vercel.app"
     && process.env.CCC_DEV_REGISTRATION_TEST_ENABLED === "true"
@@ -56,35 +58,33 @@ export async function proxy(request: NextRequest) {
   const approved = developmentTesterEmails();
   if (!config || !approved.length) return withNoindex(new NextResponse("Development access is unavailable.", { status: 503 }));
 
-  const response = await updateSupabaseSession(request);
-  const supabase = createServerClient(config.url, config.key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: () => {},
-    },
-  });
-  const { data, error } = await supabase.auth.getUser();
-  const allowed = !error && !!data.user?.email_confirmed_at
-    && approved.includes(data.user.email?.toLowerCase() ?? "");
+  const { response, supabase, user } = await updateSupabaseSession(request);
+  function finish(result: NextResponse) {
+    // A redirect or denial replaces the pass-through response, not its cookie updates.
+    for (const cookie of response.cookies.getAll()) result.cookies.set(cookie);
+    result.headers.set("Cache-Control", "private, no-store");
+    return withNoindex(result);
+  }
+  const allowed = !!user?.email_confirmed_at
+    && approved.includes(user.email?.toLowerCase() ?? "");
   if (allowed && path === "/account") return withNoindex(response);
-  if (allowed && await isActiveAccount(data.user!.id)) {
+  if (allowed && supabase && await isActiveAccount(user.id)) {
     const { data: profile } = await supabase.from("profiles")
       .select("first_name,last_name,company,title,linkedin_url")
-      .eq("user_id", data.user!.id).maybeSingle();
+      .eq("user_id", user.id).maybeSingle();
     if (isProfessionalProfileComplete(profile)) return withNoindex(response);
-    if (path.startsWith("/api/")) return withNoindex(new NextResponse("Complete your profile.", { status: 403 }));
-    return withNoindex(NextResponse.redirect(new URL("/account", request.url)));
+    if (path.startsWith("/api/")) return finish(new NextResponse("Complete your profile.", { status: 403 }));
+    return finish(NextResponse.redirect(new URL("/account", request.url)));
   }
 
-  if (path.startsWith("/api/")) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
-  if (data.user && !allowed) return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
-  if (data.user) return withNoindex(NextResponse.redirect(new URL("/account", request.url)));
+  if (path.startsWith("/api/") || (user && !allowed)) return finish(new NextResponse("Forbidden.", { status: 403 }));
+  if (user) return finish(NextResponse.redirect(new URL("/account", request.url)));
   const signIn = new URL("/account/sign-in", request.url);
   if (request.method === "GET" || request.method === "HEAD") {
     signIn.searchParams.set("next", `${path}${request.nextUrl.search}`);
-    return withNoindex(NextResponse.redirect(signIn));
+    return finish(NextResponse.redirect(signIn));
   }
-  return withNoindex(new NextResponse("Forbidden.", { status: 403 }));
+  return finish(new NextResponse("Forbidden.", { status: 403 }));
 }
 
 export const config = {

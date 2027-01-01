@@ -8,12 +8,13 @@ import { isProfessionalProfileComplete } from "../../lib/accountRegistration";
 export async function redirectAuthenticatedEntry() {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return;
-  const { data, error } = await supabase.auth.getClaims();
-  if (error || !data?.claims?.sub) return;
+  // A signed JWT can outlive both its session and its Auth identity.
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return;
+  if (!await isActiveAccount(user.id)) redirect("/account");
   const { data: profile } = await supabase.from("profiles")
     .select("first_name,last_name,company,title,linkedin_url")
-    .eq("user_id", data.claims.sub).maybeSingle();
-  if (await isActiveAccount(data.claims.sub) && isProfessionalProfileComplete(profile))
-    redirect("/my-view");
+    .eq("user_id", user.id).maybeSingle();
+  if (isProfessionalProfileComplete(profile)) redirect("/my-view");
   redirect("/account");
 }
