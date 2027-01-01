@@ -6,9 +6,32 @@ import { savedViewHref, useLoadedCalendarView } from "../lib/useLoadedCalendarVi
 import { parseDiscoveryFilters, savedCalendarParams } from "../lib/calendarFilterContract.ts";
 import { buildFilteredCalendar } from "../lib/calendarIcs.ts";
 import { filterEvents } from "../lib/eventFilters.ts";
+import { resolveCalendarSource } from "../lib/filteredCalendarSource.ts";
 
 const filters = { dateRange: "all", state: ["MA"] };
 const view = { id: "set-a", filters, filterMode: "and", searchQuery: "", fromDate: "", toDate: "" };
+
+test("older associated feeds use current saved criteria, never their old query", async () => {
+  const feed = { feed_id: "feed", feed_name: "Original", filters: { queryString: "state=CA" } };
+  const saved = { id: view.id, user_id: "owner", name: "Renamed", filters, filter_mode: "and" };
+  const row = { user_id: "owner", saved_view_id: saved.id, saved_views: saved };
+  for (const fields of [feed.filters, { savedViewId: saved.id }]) {
+    const current = { ...feed, filters: fields };
+    const source = await resolveCalendarSource(current, async () => row);
+    assert.equal(source.name, saved.name);
+    assert.equal(source.params.toString(), "state=MA");
+    assert.equal(source.linkedFeedId, feed.feed_id);
+    for (const missing of [null, { ...row, saved_views: null }, { ...row, user_id: "other" }, { ...row, saved_view_id: "other" }]) {
+      assert.equal(await resolveCalendarSource(current, async () => missing), null);
+    }
+    await assert.rejects(resolveCalendarSource(current, async () => { throw Error("offline"); }), /offline/);
+  }
+  const independent = { ...row, saved_view_id: null, saved_views: null };
+  assert.equal((await resolveCalendarSource(feed, async () => independent)).params.toString(), "state=CA");
+  assert.equal(await resolveCalendarSource({ ...feed, filters: { savedViewId: saved.id } }, async () => independent), null);
+  const snapshot = { ...feed, filters: { ...feed.filters, savedViewId: null } };
+  assert.equal((await resolveCalendarSource(snapshot, assert.fail)).params.toString(), "state=CA");
+});
 
 // Exercise the real hook across renders without a browser, a database or user credentials.
 function checkAssociations(steps, expected) {

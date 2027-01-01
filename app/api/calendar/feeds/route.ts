@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   const token = randomBytes(32).toString("hex");
   const { data, error } = await client.from("calendar_feeds").insert({
     user_id: auth.user.id, saved_view_id: savedViewId, token,
-    config_key: configKey, name, filters: savedViewId ? { savedViewId } : { queryString: canonical },
+    config_key: configKey, name, filters: savedViewId ? { savedViewId } : { savedViewId: null, queryString: canonical },
   }).select("id,token").single();
   if (error || !data) {
     if (error?.code === "23505") {
